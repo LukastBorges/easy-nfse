@@ -21,6 +21,7 @@
   </div>
 </div>
 
+{% if d.versao == '1.01' %}<div class="mt-5">{{ alert('warn', 'Leiaute 1.01 (modo de emergência)', ['Esta nota vai no leiaute antigo porque a variável EASY_NFSE_LEIAUTE_PRODUCAO está ligada. Use só para competências de 2026.']) }}</div>{% endif %}
 {% if alertas %}<div class="mt-5">{{ alert('error', 'Não é possível emitir ainda', alertas) }}</div>{% endif %}
 
 <details class="mt-5 rounded-[11px] border border-borda">
@@ -38,6 +39,7 @@
   <input type="hidden" name="descricao" value="{{ d.descricao }}">
   <input type="hidden" name="n_dps" value="{{ d.n_dps }}">
   <input type="hidden" name="ambiente" value="{{ cfg.ambiente }}">
+  <input type="hidden" name="versao" value="{{ d.versao }}">
   <input type="hidden" name="prestador_id" value="{{ t.prestador_id }}">
   <input type="hidden" name="tomador_id" value="{{ t.tomador_id or 'sem' }}">
   <a href="{{ url_emissao(t) }}" class="btn-ghost">{{ icone('arrow-left') }}Voltar</a>

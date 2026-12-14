@@ -109,8 +109,8 @@ def parse(data: bytes, arquivo: str = "") -> dict:
             mec_af_comex_p=_txt(ce, "mecAFComexP") or "01",
             mec_af_comex_t=_txt(ce, "mecAFComexT") or "01",
             mov_temp_bens=_txt(ce, "movTempBens") or "1",
-            n_di=_txt(ce, "nDI"),
-            n_re=_txt(ce, "nRE"),
+            n_duimp=_txt(ce, "nDUIMP") or _txt(ce, "nDI"),  # 1.02 ou 1.01
+            n_due=_txt(ce, "nDUE") or _txt(ce, "nRE"),
             mdic=_txt(ce, "mdic") or "0",
         )
     valor_moeda = parse_money(_txt(ce, "vServMoeda")) if ce is not None else None
