@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.4.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.3.0...easy-nfse-v1.4.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* fundação de eventos e do ADN (Fase 0 dos eventos) ([2cacda3](https://github.com/LukastBorges/easy-nfse/commit/2cacda359815e95707095705e844a770fc362766))
+* IBS/CBS no template (Fase B do leiaute 1.02) ([674c559](https://github.com/LukastBorges/easy-nfse/commit/674c559c69106119b4c685e43bb7862a125f8a7f))
+
+
+### Correções
+
+* **storage:** gravar o caminho do evento com "/" também no Windows ([d033e48](https://github.com/LukastBorges/easy-nfse/commit/d033e481fb610430f3caf52042f5f7d5f967915f)), closes [#28](https://github.com/LukastBorges/easy-nfse/issues/28)
+
 ## [1.3.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.2.0...easy-nfse-v1.3.0) (2026-12-14)
 
 
