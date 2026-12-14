@@ -179,8 +179,10 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   `save_config`, que apagaria o que a outra thread gravou.
 - Rotas criam clientes por `app.criar_sefin` / `app.criar_adn`; nos testes, troque essas funções ou use
   `transport=httpx.MockTransport` (`tests/fakes.py` tem XML e respostas sintéticas). Nenhum teste usa rede.
-- Cancelamento, análise fiscal e substituição só valem para notas de Produção restrita até o roteiro do dono passar
-  (`eventos.LIBERADO_EM_PRODUCAO`).
+- **Liberação em Produção por operação** (`eventos.LIBERADOS_EM_PRODUCAO`): cada operação só vale para notas de
+  Produção restrita até o dono conferi-la lá. Liberado: cancelamento (`101101`, conferido em 14/12/2026). Travados:
+  análise fiscal (`101103`) e substituição (`substituicao`). Libere uma operação só depois do teste do dono, num
+  commit próprio. O primeiro cancelamento real de nota 1.01 (pedido 1.01 na `/SefinNacional`) ainda confirma a D3.
 - **Situação na tela** (F1): `app.atualizar_eventos` consulta o ADN e, se ele falhar (ou não tiver nada numa nota de
   menos de 30 dias), a Sefin tipo a tipo (`app.PLANO_B`). As páginas usam `app.situacoes()` (uma leitura do índice,
   sem rede nem `.pfx`) e a macro `selo_situacao` (`_macros.html`). Estatísticas tiram canceladas e substituídas da
