@@ -18,8 +18,8 @@
       document.documentElement.dataset.tema = pref;
     })();
   </script>
-  <script src="/static/vendor/tailwind-browser.js"></script>
-  <script src="/static/vendor/htmx.min.js"></script>
+  <script src="{{ estatico('vendor/tailwind-browser.js') }}"></script>
+  <script src="{{ estatico('vendor/htmx.min.js') }}"></script>
   <style>
     /* Fontes da identidade (scripts/fontes.py): o app funciona sem internet. */
     @font-face { font-family: "Public Sans"; font-style: normal; font-weight: 100 900; font-display: swap; src: url("/static/vendor/fonts/public-sans.woff2") format("woff2"); }
@@ -526,6 +526,6 @@
           class="flex h-[min(46rem,calc(100dvh-2rem))] w-[min(46rem,calc(100%-2rem))] flex-col dialogo [&:not([open])]:hidden">
     <div id="cadastro-conteudo" class="flex min-h-0 flex-1 flex-col"></div>
   </dialog>
-  <script src="/static/app.js"></script>
+  <script src="{{ estatico('app.js') }}"></script>
 </body>
 </html>

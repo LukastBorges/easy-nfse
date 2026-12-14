@@ -223,6 +223,9 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   o texto no tema claro. Animar o `root` (que inclui o fundo) escurece a tela no meio da troca: anime o `main`
   (`.conteudo-app`). O Firefox não tem a transição entre documentos e ainda pisca na troca de página; não é motor
   do app.
+- **Scripts com versão na URL**: `base.html` inclui os scripts por `{{ estatico('app.js') }}` (`/static/app.js?v=<hash>`).
+  O `StaticFiles` não manda `Cache-Control`, e sem a versão o navegador reaproveitava por dias o `app.js` velho
+  (cache heurístico): a tela nova aparecia, mas os botões que dependem do JavaScript novo não faziam nada.
 - **Animação de entrada usa `translate`**, não `transform`: `transform` no keyframe apagaria a rotação das folhas de
   papel (`.pousa` + `rotate`).
 - **Vidro dos cards clicáveis e `clip-path`**: no Chrome, com 3 cards na grade, o hover no terceiro redesenhava parte
