@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.5.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.4.0...easy-nfse-v1.5.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **danfse:** marca d'água de nota cancelada ou substituída ([67ff465](https://github.com/LukastBorges/easy-nfse/commit/67ff465ba33558927ed1e870a8a361fc4fa60854)), closes [#28](https://github.com/LukastBorges/easy-nfse/issues/28)
+* **eventos:** mostrar a situação da nota e atualizá-la pelo ADN ([1168bb9](https://github.com/LukastBorges/easy-nfse/commit/1168bb9710a813dccec9bea653389194cb6c30d4)), closes [#28](https://github.com/LukastBorges/easy-nfse/issues/28)
+* situação da nota (F1 dos eventos) ([9b5a45d](https://github.com/LukastBorges/easy-nfse/commit/9b5a45d59ee17a4893443dfec654d450be9badea))
+
 ## [1.4.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.3.0...easy-nfse-v1.4.0) (2026-12-14)
 
 
