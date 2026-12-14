@@ -1,0 +1,60 @@
+{% from "_macros.html" import alert, selo_situacao %}
+{# Conteúdo do diálogo #nota (base.html): situação, dados e linha do tempo dos eventos (docs/eventos/plano.md, T1.2) #}
+{% set estado = situacao.estado %}
+<div class="flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <div class="text-xs text-rotulo">NFS-e {{ e.numero_nfse or 'sem número' }}{% if e.origem == 'adn' %} · emitida fora do app{% endif %}</div>
+    <div class="mt-1 font-display text-2xl leading-tight tabular-nums {{ 'line-through opacity-60' if estado in ('cancelada', 'substituida') }}">{{ e.valor|money }}</div>
+  </div>
+  <div class="mt-1">{{ selo_situacao(e, situacao) }}</div>
+</div>
+
+{% if erro %}<div class="mt-4">{{ alert('error', 'Não consegui atualizar a situação', [erro]) }}</div>{% endif %}
+{% if ok %}<div class="mt-4">{{ alert('ok', ok, []) }}</div>{% endif %}
+
+<dl class="kv mt-5 grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
+  <div><dt>Competência</dt><dd>{{ e.competencia[8:10] }}/{{ e.competencia[5:7] }}/{{ e.competencia[:4] }}</dd></div>
+  <div><dt>Emitida em</dt><dd>{{ e.emitida_em|datahora }}</dd></div>
+  <div><dt>Tomador</dt><dd>{{ e.tomador or 'Não identificado' }}</dd></div>
+  <div><dt>Ambiente</dt><dd>{{ 'Produção' if e.ambiente == '1' else 'Produção restrita (teste)' }}</dd></div>
+  <div class="col-span-2"><dt>Chave de acesso</dt><dd class="font-mono text-xs break-all">{{ e.chave_acesso }}</dd></div>
+</dl>
+
+{% if situacao.ch_substituta %}
+<p class="mt-4 flex items-center gap-1.5 text-sm text-texto-2">{{ icone('replace', 'size-4 text-rotulo') }}Substituída pela NFS-e
+  {% if substituta %}<button type="button" class="font-medium text-acento hover:underline" data-abrir-nota="{{ substituta.chave_acesso }}">{{ substituta.numero_nfse or substituta.chave_acesso[:12] ~ '…' }}</button>
+  {% else %}<span class="font-mono text-xs">{{ situacao.ch_substituta }}</span>{% endif %}</p>
+{% endif %}
+{% if e.chave_substituida %}
+<p class="mt-4 flex items-center gap-1.5 text-sm text-texto-2">{{ icone('replace', 'size-4 text-rotulo') }}Substitui a NFS-e
+  {% if original %}<button type="button" class="font-medium text-acento hover:underline" data-abrir-nota="{{ original.chave_acesso }}">{{ original.numero_nfse or original.chave_acesso[:12] ~ '…' }}</button>
+  {% else %}<span class="font-mono text-xs">{{ e.chave_substituida }}</span>{% endif %}</p>
+{% endif %}
+
+<h3 class="mt-6 text-sm font-semibold text-texto-2">Eventos</h3>
+{% if eventos %}
+<ol class="mt-2 space-y-3 border-l border-borda pl-4">
+  {% for ev in eventos %}
+  <li class="relative">
+    <span class="absolute -left-[21px] top-1.5 size-2.5 rounded-full {{ 'bg-perigo' if ev.tipo in ('101101', '105104', '305101') else 'bg-mostarda' }}"></span>
+    <div class="text-sm font-medium text-texto">{{ ev.nome }}{% if ev.provisorio %} <span class="text-xs font-normal text-rotulo">(aguardando o registro da Sefin)</span>{% endif %}</div>
+    <div class="text-xs text-rotulo">{{ ev.dh_proc[8:10] }}/{{ ev.dh_proc[5:7] }}/{{ ev.dh_proc[:4] }} {{ ev.dh_proc[11:16] }}
+      {%- if ev.x_motivo %} · {{ ev.x_motivo }}{% endif %}
+      {%- if ev.arquivo and not ev.provisorio %} · <a class="text-acento hover:underline" href="/emissoes/{{ e.chave_acesso }}/eventos/{{ ev.arquivo.rsplit('/', 1)[-1] }}">XML</a>{% endif %}</div>
+  </li>
+  {% endfor %}
+</ol>
+{% else %}
+<p class="mt-2 text-sm text-rotulo">Nenhum evento conhecido: a nota está autorizada, sem cancelamento nem substituição.</p>
+{% endif %}
+
+<div class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-borda pt-4">
+  <span class="text-xs text-rotulo">{% if atualizado_em %}Situação consultada em {{ atualizado_em[8:10] }}/{{ atualizado_em[5:7] }}/{{ atualizado_em[:4] }} às {{ atualizado_em[11:16] }}{% else %}Situação ainda não consultada na Sefin{% endif %}</span>
+  <button type="button" class="btn-ghost" hx-post="/emissoes/{{ e.chave_acesso }}/eventos/atualizar" hx-target="#nota-conteudo"
+          hx-disabled-elt="this">
+    <span class="htmx-indicator">{{ icone('loader-2', 'size-4 animate-spin') }}</span>
+    <span class="htmx-hide-on-request inline-flex">{{ icone('refresh') }}</span>Atualizar situação
+  </button>
+</div>
+{# ações (cancelar, substituir) entram aqui nas fases F2/F3 #}
+<div id="nota-acoes"></div>

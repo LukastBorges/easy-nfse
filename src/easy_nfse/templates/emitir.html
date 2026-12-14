@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import alert %}
+{% from "_macros.html" import selo_situacao, alert %}
 {% block title %}Emitir · {{ t.nome }}{% endblock %}
 {% block content %}
 {% set p = t.prestador %}{% set to = t.tomador %}{% set s = t.servico %}{% set tr = t.tributacao %}
@@ -176,7 +176,7 @@
         {% for e in emissoes %}
         <li class="flex items-center justify-between gap-3 py-2.5">
           <span class="min-w-0 text-texto-2"><span class="text-rotulo tabular-nums">{{ e.competencia[8:10] }}/{{ e.competencia[5:7] }}/{{ e.competencia[:4] }}</span> · NFS-e {{ e.numero_nfse or '—' }}
-            {% if e.ambiente == '2' %}<span class="ml-1 rounded border border-mostarda/30 bg-mostarda/10 px-1.5 py-px text-[11px] font-semibold text-acento">teste</span>{% endif %}</span>
+            {{ selo_situacao(e, (situacoes|default({})).get(e.chave_acesso), mostrar_autorizada=False) }}</span>
           <span class="shrink-0 font-display whitespace-nowrap text-texto tabular-nums">{{ e.valor|money }}</span>
         </li>
         {% endfor %}

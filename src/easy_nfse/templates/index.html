@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "_macros.html" import selo_situacao %}
 {% block content %}
 {% if not templates %}
 {# ================================================================== boas-vindas #}
@@ -203,7 +204,7 @@
       <div class="shrink-0 text-right">
         <dt class="text-xs text-rotulo">{{ 'Competência' if ult else 'Origem' }}</dt>
         <dd class="mt-1 text-sm font-medium whitespace-nowrap text-texto-2">
-          {% if ult %}{{ ult.competencia[8:10] }}/{{ ult.competencia[5:7] }}/{{ ult.competencia[:4] }}{% if ult.ambiente == '2' %} <span class="ml-1 rounded border border-mostarda/30 bg-mostarda/10 px-1.5 py-px text-[11px] font-semibold text-acento">teste</span>{% endif %}
+          {% if ult %}{{ ult.competencia[8:10] }}/{{ ult.competencia[5:7] }}/{{ ult.competencia[:4] }} {{ selo_situacao(ult, (situacoes|default({})).get(ult.chave_acesso), mostrar_autorizada=False) }}
           {% else %}NFS-e {{ t.origem.numero_nfse or 'importada' }}{% endif %}
         </dd>
       </div>

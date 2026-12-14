@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import alert %}
+{% from "_macros.html" import alert, selo_situacao %}
 {% block title %}Histórico · easyNFSe{% endblock %}
 {% block content %}
 {% set MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'] %}
@@ -37,7 +37,7 @@
     <span class="text-xs font-medium text-rotulo">{{ resumo.titulo }}</span>
     <span class="mt-2 block font-display text-[40px] leading-none font-light text-texto tabular-nums"><small class="mr-1 font-sans text-[15px] font-normal text-rotulo">R$</small>{{ (resumo.total|money)[3:] }}</span>
     <p class="mt-3 text-[13px] text-rotulo">
-      <b class="font-medium text-texto-2">{{ resumo.notas }} {{ 'nota' if resumo.notas == 1 else 'notas' }}</b> {{ 'autorizada' if resumo.notas == 1 else 'autorizadas' }}{% if resumo.testes %}, {{ resumo.testes }} em teste{% endif %}.
+      <b class="font-medium text-texto-2">{{ resumo.notas }} {{ 'nota' if resumo.notas == 1 else 'notas' }}</b> {{ 'autorizada' if resumo.notas == 1 else 'autorizadas' }}{% if resumo.testes %}, {{ resumo.testes }} em teste{% endif %}{% if resumo.canceladas %}, {{ resumo.canceladas }} {{ 'cancelada' if resumo.canceladas == 1 else 'canceladas' }} (fora da soma){% endif %}.
       {% for moeda, v in resumo.moedas.items() %}{{ moeda }} {{ (v|money)[3:] }} em exportação. {% endfor %}
       {% if resumo.anterior %}{{ resumo.anterior_nome[:1]|upper ~ resumo.anterior_nome[1:] }}: {{ resumo.anterior|money }}.{% endif %}
     </p>
@@ -70,6 +70,25 @@
 </div>
 
 {% if emissoes %}
+{% set estados = namespace(n={'cancelada': 0, 'substituida': 0, 'analise_pendente': 0}) %}
+{% for e in emissoes %}{% set est = situacoes.get(e.chave_acesso).estado if situacoes.get(e.chave_acesso) else 'autorizada' %}{% if est in estados.n %}{% set _ = estados.n.update({est: estados.n[est] + 1}) %}{% endif %}{% endfor %}
+<div id="lista-emissoes" data-filtro>
+{% if estados.n.values()|sum %}
+{# chips por situação (rádios do mesmo grupo; app.js filtra pelo marcado). Só aparecem se houver nota não autorizada. #}
+<fieldset class="mt-6 flex flex-wrap items-center gap-1.5">
+  <legend class="sr-only">Filtrar por situação</legend>
+  {% for valor, rotulo, n in [('', 'Todas', none), ('autorizada', 'Autorizadas', none), ('analise_pendente', 'Em análise', estados.n['analise_pendente']), ('cancelada', 'Canceladas', estados.n['cancelada']), ('substituida', 'Substituídas', estados.n['substituida'])] %}
+  {% if n is none or n %}
+  <label class="cursor-pointer rounded-full border border-borda px-3 py-1.5 text-[13px] text-rotulo transition-colors hover:text-texto
+                has-[:checked]:border-texto has-[:checked]:bg-texto has-[:checked]:font-semibold has-[:checked]:text-[var(--fundo)] has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-mostarda">
+    <input type="radio" name="filtro-situacao" value="{{ valor }}" data-filtro-por="situacao" class="sr-only" {{ 'checked' if valor == '' }}>{{ rotulo }}
+    {%- if n %}<b class="ml-1 font-semibold text-acento">{{ n }}</b>{% endif %}
+  </label>
+  {% endif %}
+  {% endfor %}
+  <span data-filtro-contagem class="ml-1 text-xs text-rotulo"></span>
+</fieldset>
+{% endif %}
 {# livro-razão: linhas dentro de um vidro, agrupadas pelo mês em que a nota foi emitida (lista já vem da mais nova) #}
 <div class="card pousa mt-6 overflow-x-auto">
   <table class="w-full min-w-[760px] text-sm">
@@ -90,7 +109,9 @@
       {% if mes != ns.mes %}{% set ns.mes = mes %}
       <tr><td colspan="6" class="px-5 pt-5 pb-1.5 font-display text-[15px] font-semibold text-texto-2">{{ mes[:1]|upper ~ mes[1:] }}</td></tr>
       {% endif %}
-      <tr class="border-t border-borda/60 transition-colors hover:bg-vidro">
+      {% set sit = situacoes.get(e.chave_acesso) %}{% set est = sit.estado if sit else 'autorizada' %}
+      {% set fora = est in ('cancelada', 'substituida') %}
+      <tr class="border-t border-borda/60 transition-colors hover:bg-vidro" data-busca="{{ e.tomador }} {{ e.numero_nfse }}" data-situacao="{{ est }}">
         <td class="px-5 py-3.5 whitespace-nowrap text-rotulo tabular-nums">{{ e.emitida_em|datahora }}</td>
         <td class="max-w-[280px] px-5 py-3.5">
           <span class="block truncate font-medium text-texto" title="{{ e.tomador }}">{{ e.tomador or '—' }}</span>
@@ -98,17 +119,17 @@
         </td>
         <td class="px-5 py-3.5 whitespace-nowrap">
           <span class="text-texto-2 tabular-nums">{{ e.numero_nfse or '—' }}</span>
-          {% if e.ambiente == '2' %}<span class="ml-1.5 rounded border border-mostarda/30 bg-mostarda/10 px-1.5 py-px text-[11px] font-semibold text-acento">teste</span>
-          {% else %}<span class="ml-1.5 rounded border border-sucesso/35 bg-sucesso/10 px-1.5 py-px text-[11px] font-semibold text-sucesso">autorizada</span>{% endif %}
+          <span class="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{{ selo_situacao(e, sit) }}</span>
           <span class="block text-[11px] text-apagado tabular-nums" title="{{ e.chave_acesso }}">{{ e.chave_acesso[:12] }}…</span>
         </td>
         <td class="px-5 py-3.5 whitespace-nowrap text-texto-2 tabular-nums">{{ e.competencia[8:10] }}/{{ e.competencia[5:7] }}/{{ e.competencia[:4] }}</td>
         <td class="px-5 py-3.5 text-right whitespace-nowrap">
-          <span class="font-display text-base text-texto tabular-nums">{{ e.valor|money }}</span>
+          <span class="font-display text-base tabular-nums {{ 'text-rotulo line-through' if fora else 'text-texto' }}">{{ e.valor|money }}</span>
           {% if e.valor_moeda %}<span class="block text-xs text-rotulo tabular-nums">{{ e.moeda }} {{ (e.valor_moeda|money)[3:] }}</span>{% endif %}
         </td>
         <td class="px-4 py-3.5 text-right whitespace-nowrap">
           {% set acao = 'inline-grid size-9 place-items-center rounded-lg align-middle text-rotulo hover:bg-vidro hover:text-texto' %}
+          <button type="button" class="{{ acao }}" data-abrir-nota="{{ e.chave_acesso }}" title="Detalhes e situação da nota" aria-label="Detalhes e situação da nota">{{ icone('list-details', 'size-5') }}</button>
           <a class="{{ acao }}" href="/emissoes/{{ e.chave_acesso }}/danfse.pdf" target="_blank" rel="noopener" title="PDF da nota" aria-label="PDF da nota">{{ icone('file-type-pdf', 'size-5') }}</a>
           <a class="{{ acao }}" href="/emissoes/{{ e.chave_acesso }}/nfse.xml" title="XML da nota" aria-label="XML da nota">{{ icone('file-code', 'size-5') }}</a>
           <button type="button" class="{{ acao }}" data-copy="{{ e.chave_acesso }}" title="Copiar chave de acesso" aria-label="Copiar chave de acesso">{{ icone('copy', 'size-5') }}<span data-copiado hidden><span class="text-sucesso">{{ icone('check', 'size-5') }}</span></span></button>
@@ -118,6 +139,8 @@
       {% endfor %}
     </tbody>
   </table>
+</div>
+<p data-filtro-vazio class="mt-4 hidden rounded-2xl border border-dashed border-borda px-6 py-8 text-center text-sm text-rotulo">Nenhuma nota nesta situação.</p>
 </div>
 {% else %}
 <p class="mt-7 rounded-2xl border border-dashed border-borda px-6 py-10 text-center text-sm text-rotulo">

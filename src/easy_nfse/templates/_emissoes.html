@@ -1,3 +1,4 @@
+{% from "_macros.html" import selo_situacao %}
 {# Últimas emissões. Precisa de: emissoes #}
 {% if emissoes %}
 <section class="pousa mt-12">
@@ -13,7 +14,7 @@
         <div class="truncate font-medium text-texto" title="{{ e.tomador or e.template_nome }}">{{ e.tomador or e.template_nome }}</div>
         <div class="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-rotulo">
           <span>NFS-e {{ e.numero_nfse or '—' }}</span><span class="hidden sm:inline">{{ e.emitida_em|datahora }}</span>
-          {% if e.ambiente == '2' %}<span class="rounded border border-mostarda/30 bg-mostarda/10 px-1.5 py-px text-[11px] font-semibold text-acento">teste</span>{% endif %}
+          {{ selo_situacao(e, (situacoes|default({})).get(e.chave_acesso), mostrar_autorizada=False) }}
         </div>
       </div>
       <div class="shrink-0 font-display text-base whitespace-nowrap text-texto tabular-nums">{{ e.valor|money }}</div>
