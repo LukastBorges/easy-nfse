@@ -770,7 +770,7 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
         d = _dados_emissao(cfg, t, competencia, valor, descricao, n_dps=n_dps, valor_moeda=valor_moeda)
         root, ident = dps.montar(t, d)
         assinado = cert.assinar(root, ident)
-        dps.validar_xsd(assinado)
+        dps.validar_xsd(assinado, dps.VERSAO)
         xml = dps.serializar(assinado)
     except (dps.DPSError, CertificadoError) as exc:
         return render(request, "partials/erro.html", t=t, mensagens=getattr(exc, "erros", [str(exc)]))

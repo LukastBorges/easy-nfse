@@ -109,7 +109,7 @@ def test_assinatura_valida_com_xmlsec(cert):
         pytest.skip(f"xmlsec indisponível: {exc}")
     root, ident = dps.montar(template(), dados())
     assinado = etree.fromstring(dps.serializar(cert.assinar(root, ident)))
-    dps.validar_xsd(assinado)
+    dps.validar_xsd(assinado, dps.VERSAO)
     sig = assinado.find("{http://www.w3.org/2000/09/xmldsig#}Signature")
     assert sig.nsmap.get(None) == "http://www.w3.org/2000/09/xmldsig#"  # sem prefixo ds:
     xmlsec.tree.add_ids(assinado, ["Id"])

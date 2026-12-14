@@ -263,18 +263,19 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     else:
         _sub(tot, "indTotTrib", "0")
 
-    validar_xsd(root)
+    validar_xsd(root, VERSAO)
     return root, ident
 
 
-@lru_cache(maxsize=1)
-def _schema() -> etree.XMLSchema:
+@lru_cache(maxsize=None)
+def _schema(versao: str, nome: str) -> etree.XMLSchema:
+    """Esquema oficial `xsd/<versao>/<nome>_v<versao>.xsd` (cada versão do leiaute tem a sua pasta)."""
     parser = etree.XMLParser(no_network=True, load_dtd=False, resolve_entities=False)
-    return etree.XMLSchema(etree.parse(str(XSD_DIR / "DPS_v1.01.xsd"), parser))
+    return etree.XMLSchema(etree.parse(str(XSD_DIR / versao / f"{nome}_v{versao}.xsd"), parser))
 
 
-def validar_xsd(root: etree._Element) -> None:
-    schema = _schema()
+def validar_xsd(root: etree._Element, versao: str, nome: str = "DPS") -> None:
+    schema = _schema(versao, nome)
     if not schema.validate(root):
         raise DPSError([f"XSD: {e.message}" for e in schema.error_log])
 
