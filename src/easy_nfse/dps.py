@@ -33,6 +33,14 @@ class DPSError(Exception):
 
 
 @dataclass
+class Substituicao:
+    """Grupo `subst` da DPS que substitui uma NFS-e (docs/eventos/plano.md, R-SUB-1)."""
+    chave: str  # chSubstda: chave da nota substituída
+    c_motivo: str = "99"
+    x_motivo: str = ""
+
+
+@dataclass
 class DadosEmissao:
     competencia: date
     valor: Decimal
@@ -43,6 +51,7 @@ class DadosEmissao:
     versao: str  # leiaute da DPS: "1.02" (ou "1.01" no modo de emergência)
     valor_moeda: Decimal | None = None  # valor na moeda estrangeira (exportação)
     dh_emi: datetime | None = None
+    subst: Substituicao | None = None
 
 
 def ver_aplic() -> str:
@@ -295,6 +304,15 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
         if ind_op in IND_OP_ADQUIRENTE and not _tomador_nacional(t):
             erros.append("Com IBS/CBS tributado no endereço do tomador, informe um tomador com CPF/CNPJ e endereço "
                          "completo no Brasil (E0239).")
+    x_motivo_subst = ""
+    if d.subst:
+        erros += _erros_subst(d.subst)
+        if d.subst.x_motivo.strip():
+            from .eventos import EventoError, normalizar_motivo
+            try:
+                x_motivo_subst = normalizar_motivo(d.subst.x_motivo)
+            except EventoError as exc:
+                erros += [m.replace("do motivo", "do motivo da substituição") for m in exc.erros]
     if erros:
         raise DPSError(erros)
 
@@ -314,6 +332,12 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     if v102:
         _sub(inf, "finNFSe", "0")  # NFS-e regular (o XSD 1.02 só aceita 0)
     _sub(inf, "cLocEmi", p.cod_municipio)
+    if d.subst:  # R-SUB-1: entre cLocEmi e prest
+        subst = _sub(inf, "subst")
+        _sub(subst, "chSubstda", doc(d.subst.chave))
+        _sub(subst, "cMotivo", d.subst.c_motivo)
+        if x_motivo_subst:
+            _sub(subst, "xMotivo", x_motivo_subst)
 
     prest = _sub(inf, "prest")
     _sub(prest, p.tipo_doc, doc(p.documento))
@@ -425,6 +449,142 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
 
     validar_xsd(root, d.versao)
     return root, ident
+
+
+# --- substituição (docs/eventos/plano.md, seção 3.6) ------------------------------------
+
+MOTIVOS_SUBST = {  # R-SUB-2 (literal do XSD)
+    "01": "Desenquadramento de NFS-e do Simples Nacional",
+    "02": "Enquadramento de NFS-e no Simples Nacional",
+    "03": "Inclusão Retroativa de Imunidade/Isenção para NFS-e",
+    "04": "Exclusão Retroativa de Imunidade/Isenção para NFS-e",
+    "05": "Rejeição de NFS-e pelo tomador ou pelo intermediário se responsável pelo recolhimento do tributo",
+    "99": "Outros",
+}
+# R-SUB-5: (opSimpNac da original, a substituta é Não Optante?) -> código da regra
+TRAVAS_SUBST = {("1", True): "E0059", ("1", False): "E0060", ("2", True): "E0062", ("2", False): "E0061",
+                ("3", True): "E0064", ("3", False): "E0063"}
+CAMPOS_TRAVADOS_NAO_OPTANTE = frozenset({"competencia", "c_trib_nac", "c_trib_mun", "local"})
+CAMPOS_TRAVADOS_SIMPLES = frozenset({"competencia", "tomador", "valor"})
+
+
+def _erros_subst(sub: Substituicao) -> list[str]:
+    from .util import chave_valida
+    erros = []
+    if not chave_valida(doc(sub.chave)):
+        erros.append("Chave de acesso da nota substituída inválida.")
+    if sub.c_motivo not in MOTIVOS_SUBST:
+        erros.append("Escolha o motivo da substituição.")
+    elif sub.c_motivo == "99" and not sub.x_motivo.strip():
+        erros.append("Com o motivo 'Outros', descreva o motivo da substituição (E0078).")
+    return erros
+
+
+@dataclass
+class NotaOriginal:
+    """O que a substituição compara com a nota original, lido do XML dela (R-SUB-5)."""
+    chave: str
+    numero: str
+    op_simp_nac: str
+    competencia: date | None
+    valor: Decimal | None
+    valor_moeda: Decimal | None
+    descricao: str
+    c_trib_nac: str
+    c_trib_mun: str
+    local: str  # "mun:<cMun>" ou "pais:<ISO2>"
+    tomador_id: str  # identificação do tomador: "CNPJ:…", "CPF:…", "NIF:…" ou "" (não identificado, cNaoNIF)
+    tomador: Tomador | None
+    versao: str  # atributo versao da DPS da nota
+
+
+def identificacao_tomador(to: Tomador | None) -> str:
+    """R-SUB-5: tomador identificado = CPF, CNPJ ou NIF. cNaoNIF (exterior sem NIF) não conta."""
+    if not to or not to.documento.strip():
+        return ""
+    numero = to.documento.strip().upper() if to.tipo_doc == "NIF" else doc(to.documento)
+    return f"{to.tipo_doc}:{numero}"
+
+
+def _local(cod_municipio: str, pais: str) -> str:
+    return f"pais:{pais}" if pais else f"mun:{digits(cod_municipio)}"
+
+
+def ler_original(xml: bytes) -> NotaOriginal:
+    """Lê a nota a substituir (XML da NFS-e, dos dois leiautes), sem validar no XSD."""
+    from .importers import nfse_xml
+    from .util import parse_money
+    try:
+        k = nfse_xml.parse(xml)
+    except nfse_xml.XMLImportError as exc:
+        raise DPSError([f"Não consegui ler o XML da nota original: {exc}"]) from exc
+    root = etree.fromstring(xml, etree.XMLParser(resolve_entities=False, no_network=True))
+    dps_el = (root.xpath("//*[local-name()='DPS']") or [None])[0]
+    s, o = k["servico"], k["origem"]
+    try:
+        comp = date.fromisoformat(o.competencia)
+    except ValueError:
+        comp = None
+    return NotaOriginal(
+        chave=doc(o.chave_acesso), numero=o.numero_nfse, op_simp_nac=k["prestador"].op_simp_nac,
+        competencia=comp, valor=parse_money(k["ultimo_valor"]) if k["ultimo_valor"] else None,
+        valor_moeda=parse_money(k["ultimo_valor_moeda"]) if k["ultimo_valor_moeda"] else None,
+        descricao=s.descricao, c_trib_nac=digits(s.c_trib_nac), c_trib_mun=digits(s.c_trib_mun),
+        local=_local(s.cod_municipio_prestacao, s.pais_prestacao),
+        tomador_id=identificacao_tomador(k["tomador"]), tomador=k["tomador"],
+        versao=dps_el.get("versao", "") if dps_el is not None else "",
+    )
+
+
+def ch_substda(xml: bytes) -> str:
+    """Chave da nota que esta NFS-e substitui (DPS/infDPS/subst/chSubstda), ou ""."""
+    root = etree.fromstring(xml, etree.XMLParser(resolve_entities=False, no_network=True))
+    achados = root.xpath("//*[local-name()='subst']/*[local-name()='chSubstda']/text()")
+    return achados[0].strip() if achados else ""
+
+
+def travas_substituicao(original: NotaOriginal, op_substituta: str) -> tuple[str, frozenset[str]]:
+    """R-SUB-5: (código da regra, campos que não podem mudar). O tomador só trava se a original o identificava."""
+    nao_optante = op_substituta == "1"
+    codigo = TRAVAS_SUBST.get((original.op_simp_nac, nao_optante), "")
+    campos = CAMPOS_TRAVADOS_NAO_OPTANTE if nao_optante else CAMPOS_TRAVADOS_SIMPLES
+    if not original.tomador_id:
+        campos = campos - {"tomador"}
+    return codigo, campos
+
+
+def validar_substituicao(original: NotaOriginal, t: Template, d: DadosEmissao, *,
+                         confirmou_simples: bool = False) -> None:
+    """Recusa local do que a Sefin recusaria na substituta (R-SUB-3, R-SUB-5, R-SUB-6). Levanta DPSError."""
+    p = t.prestador
+    erros = []
+    chave = original.chave
+    if (chave[:7] != p.cod_municipio or chave[8] != ("2" if p.tipo_doc == "CNPJ" else "1")
+            or chave[9:23] != doc(p.documento).zfill(14)):
+        erros.append("A nota a substituir é de outro emitente ou município. Escolha uma nota deste prestador "
+                     "(E0042).")
+    if original.op_simp_nac != p.op_simp_nac and not confirmou_simples:
+        comp = original.competencia.strftime("%m/%Y") if original.competencia else "da nota"
+        erros.append(f"A opção do Simples do prestador mudou desde esta nota. Só substitua se a mudança vale para "
+                     f"a competência {comp} (motivos 01/02) e confirme na tela de emissão.")
+    codigo, travados = travas_substituicao(original, p.op_simp_nac)
+    corrigir = "Para corrigir, cancele esta nota e emita outra."
+    if "competencia" in travados and original.competencia and d.competencia != original.competencia:
+        erros.append(f"A competência não pode mudar na substituição ({codigo}). {corrigir}")
+    if "valor" in travados and original.valor is not None and d.valor != original.valor:
+        erros.append(f"O valor do serviço não pode mudar na substituição ({codigo}). {corrigir}")
+    if "tomador" in travados and identificacao_tomador(t.tomador) != original.tomador_id:
+        erros.append(f"O tomador (CPF, CNPJ ou NIF) não pode mudar na substituição ({codigo}). O nome e o "
+                     f"endereço podem. {corrigir}")
+    s = t.servico
+    if "c_trib_nac" in travados and digits(s.c_trib_nac) != original.c_trib_nac:
+        erros.append(f"O código de tributação nacional não pode mudar na substituição ({codigo}). {corrigir}")
+    if "c_trib_mun" in travados and digits(s.c_trib_mun) != original.c_trib_mun:
+        erros.append(f"O código de tributação municipal não pode mudar na substituição ({codigo}). {corrigir}")
+    if "local" in travados and _local(s.cod_municipio_prestacao, s.pais_prestacao) != original.local:
+        erros.append(f"O local da prestação não pode mudar na substituição ({codigo}). {corrigir}")
+    if erros:
+        raise DPSError(erros)
 
 
 @lru_cache(maxsize=None)
