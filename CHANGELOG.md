@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.7.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.6.1...easy-nfse-v1.7.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **eventos:** substituir NFS-e (F3) ([53b997e](https://github.com/LukastBorges/easy-nfse/commit/53b997e2b962ce1a6dfd2e4b641d10e8ac11558b))
+
 ## [1.6.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.6.0...easy-nfse-v1.6.1) (2026-12-14)
 
 
