@@ -1,6 +1,7 @@
-"""Geração do DANFSe v2.0 (PDF) a partir do XML da NFS-e, conforme a NT 008/2026 (SE/CGNFS-e).
+"""Geração do DANFSe v2.1 (PDF) a partir do XML da NFS-e, conforme a NT 008 v1.03 (SE/CGNFS-e).
 
-Desde 03/08/2026 a API oficial de DANFSe foi suspensa: cada sistema emissor gera o seu.
+Desde 03/08/2026 a API oficial de DANFSe foi suspensa: cada sistema emissor gera o seu. Lê os dois leiautes
+(1.01 e 1.02, docs/leiaute-102/plano.md, L10); campos que a nota não tiver saem com "-" (NT 008, nota 14).
 """
 
 from __future__ import annotations
@@ -69,10 +70,14 @@ def _marca_dagua(c: Canvas, texto: str) -> None:
     c.restoreState()
 
 
+def _corta(texto: str, limite: int) -> str:
+    """Descrição acima do limite da NT 008 (tabela 2.4.5): corta e põe reticências."""
+    return texto if len(texto) <= limite else texto[:limite] + "..."
+
+
 def _situacao_cstat(cstat: str) -> str:
     """Descrição do cStat; acima de 37 caracteres, corta com "..." (NT 008, tabela 2.4.5)."""
-    texto = SITUACAO.get(cstat, _d(cstat))
-    return texto if len(texto) <= 37 else texto[:37] + "..."
+    return _corta(SITUACAO.get(cstat, _d(cstat)), 37)
 
 
 # --------------------------------------------------------------------------------------
@@ -105,6 +110,12 @@ def _d(v: str) -> str:
 
 def _money(v: str) -> str:
     return fmt_money(Decimal(v)) if v else "-"
+
+
+def _soma(*valores: str) -> str:
+    """Soma dos valores presentes ("" se nenhum): para os campos que a NT 008 manda somar."""
+    presentes = [Decimal(v) for v in valores if v]
+    return str(sum(presentes)) if presentes else ""
 
 
 def _pct(v: str) -> str:
@@ -233,6 +244,9 @@ class _Pagina:
                 self.c.setFont(NEGRITO, opts.get("tam_rotulo", 6))
                 self.c.drawString(x + 0.12 * cm, ty, rotulo)
                 ty -= 8
+            if opts.get("titulo"):  # célula do título do bloco: o título é desenhado à parte, sem o "-" de vazio
+                x += larg
+                continue
             fonte_v, tam_v = opts.get("fonte_valor", FONTE), opts.get("tam_valor", 7)
             self.c.setFont(fonte_v, tam_v)
             for ln in self._wrap(valor, larg - 0.2 * cm, fonte_v, tam_v):
@@ -244,7 +258,7 @@ class _Pagina:
     def titulo_bloco(self, titulo: str, celulas) -> None:
         """Primeira linha de um bloco: título (coluna 1, sombreado) + campos."""
         self.linha()
-        cel = [("", "", 1, {})] + list(celulas)
+        cel = [("", "", 1, {"titulo": True})] + list(celulas)
         alt = self._altura([(c + ({},))[:4] if len(c) == 3 else c for c in cel])
         self.c.setFillColor(CINZA)
         self.c.rect(L, self.y - alt, COL, alt, stroke=0, fill=1)
@@ -265,6 +279,78 @@ class _Pagina:
 
     def texto_largo(self, rotulo: str, valor: str, tam: float = 7) -> None:
         self.linha_celulas([(rotulo, valor, 4, {"tam_valor": tam})])
+
+
+LIMITE_INFO = 2000  # NT 008: informações complementares
+
+
+def _informacoes(d: _X, n: _X, s: _X, v: _X) -> str:
+    """Informações complementares na ordem da NT 008, separadas por " | ", com os totais aproximados por último.
+    Passando do limite, só o "Inf. Cont." (xInfComp) é abreviado; os demais saem completos."""
+    ic = s.sub("infoCompl")
+    partes: list[str] = []
+    if d("subst/chSubstda"):  # nota 8
+        partes.append("NFS-e Subst.: " + d("subst/chSubstda"))
+    if ic("docRef"):
+        partes.append("Doc. Ref.: " + ic("docRef"))
+    obra = s.sub("obra")  # nota 9
+    for rotulo, caminho in (("Cód. Obra", "cObra"), ("CIB", "cCIB"), ("CEP", "end/CEP"), ("CEP Ext.", "end/endExt/cEndPost")):
+        if obra(caminho):
+            partes.append(f"Inf. Obra - {rotulo}: {obra(caminho)}")
+    inscricoes = [obra("inscImobFisc")] if obra("inscImobFisc") else []
+    imovel = d.find("IBSCBS/imovel")  # nota 10: uma ou mais unidades imobiliárias
+    for un in (imovel.xpath("./*[local-name()='gUnidImob']") if imovel is not None else []):
+        u = _X(un)
+        for rotulo, caminho in (("CIB", "cCIB"), ("CEP", "end/CEP")):
+            if u(caminho):
+                partes.append(f"Inf. Imóvel - {rotulo}: {u(caminho)}")
+        if u("inscImobFisc"):
+            inscricoes.append(u("inscImobFisc"))
+    partes += [f"Insc. Imob.: {i}" for i in inscricoes]
+    if s("atvEvento/idAtvEvt"):  # nota 11
+        partes.append("Cod. Evt.: " + s("atvEvento/idAtvEvt"))
+    if ic("idDocTec"):
+        partes.append("Doc. Tec.: " + ic("idDocTec"))
+    if ic("xPed"):
+        partes.append("Núm. Ped.: " + ic("xPed"))
+    itens = [(x.text or "").strip() for x in (ic.el.xpath("./*[local-name()='gItemPed']/*[local-name()='xItemPed']")
+                                              if ic.el is not None else [])]
+    if any(itens):
+        partes.append("Item Ped.: " + ", ".join(i for i in itens if i))
+    if n("xOutInf"):
+        partes.append("Inf. A. T. Mun.: " + n("xOutInf"))
+    ce = s.sub("comExt")
+    if ce("vServMoeda"):  # R-DAN-7: só no 1.01 (o 1.02 não tem o campo); o vFatura do 1.02 é opcional
+        moeda = dominios.MOEDAS.get(ce("tpMoeda"), (f"moeda {ce('tpMoeda')}",))[0]
+        partes.append(f"Comércio exterior: valor do serviço em moeda estrangeira {moeda} "
+                      f"{fmt_money(Decimal(ce('vServMoeda')))[3:]}")
+    elif ce("vFatura"):
+        moeda = dominios.MOEDAS.get(ce("tpMoeda"), (f"moeda {ce('tpMoeda')}",))[0]
+        partes.append(f"Comércio exterior: valor da fatura em moeda estrangeira {moeda} "
+                      f"{fmt_money(Decimal(ce('vFatura')))[3:]}")
+
+    tot = v.sub("trib/totTrib")  # nota 12: obrigatório
+    prefixo = "Totais Aproximados dos Tributos cfe. Lei nº 12.741/2012: "
+    if tot("pTotTribSN"):
+        totais = prefixo + f"Alíquota no Simples Nacional: {_pct(tot('pTotTribSN'))}"
+    elif tot.find("vTotTrib") is not None:
+        totais = prefixo + (f"Federais: {_money(tot('vTotTrib/vTotTribFed'))}; Estaduais: "
+                            f"{_money(tot('vTotTrib/vTotTribEst'))}; Municipais: {_money(tot('vTotTrib/vTotTribMun'))}")
+    elif tot.find("pTotTrib") is not None:
+        totais = prefixo + (f"Federais: {_pct(tot('pTotTrib/pTotTribFed'))}; Estaduais: "
+                            f"{_pct(tot('pTotTrib/pTotTribEst'))}; Municipais: {_pct(tot('pTotTrib/pTotTribMun'))}")
+    else:
+        totais = prefixo + "Federais: -; Estaduais: -; Municipais: -"
+
+    sep = " | "
+    demais = sep.join(partes + [totais])
+    inf_cont = ic("xInfComp")
+    if inf_cont:
+        espaco = LIMITE_INFO - len(demais) - len(sep) - len("Inf. Cont.: ")
+        if espaco < len(inf_cont):
+            inf_cont = inf_cont[:max(espaco - 3, 0)] + "..."
+        return sep.join(["Inf. Cont.: " + inf_cont, demais])
+    return demais
 
 
 def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
@@ -298,7 +384,7 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
         c.drawImage(ImageReader(str(LOGO)), 0.49 * cm, topo - 0.14 * cm - 0.85 * cm, width=4.0 * cm,
                     height=0.85 * cm, preserveAspectRatio=True, anchor="w", mask="auto")
     c.setFont(NEGRITO, 9)
-    c.drawCentredString(10.5 * cm, topo - 0.42 * cm, "DANFSe v2.0")
+    c.drawCentredString(10.5 * cm, topo - 0.42 * cm, "DANFSe v2.1")  # R-DAN-1: para todas as notas
     c.drawCentredString(10.5 * cm, topo - 0.78 * cm, "Documento Auxiliar da NFS-e")
     if homologacao:
         c.setFillColor(VERMELHO)
@@ -364,9 +450,11 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
         ("Endereço", _endereco(end_e), 2),
         ("E-mail", _d(e("email") or prest("email")), 2),
     ])
-    pg.linha_celulas([
-        ("Simples Nacional na Data de Competência", OP_SIMP_NAC.get(prest("regTrib/opSimpNac"), "-"), 1),
-        ("Regime de Apuração Tributária pelo SN", REG_AP_TRIB_SN.get(prest("regTrib/regApTribSN"), "-"), 3),
+    op_simp_nac = prest("regTrib/opSimpNac")
+    pg.linha_celulas([  # R-DAN-3a: regApIBSCBSSN chega com a release 4 do Simples Nacional; até lá, "-"
+        ("Simples Nacional na Data de Competência", _corta(OP_SIMP_NAC.get(op_simp_nac, "-"), 37), 1),
+        ("Regime de Apuração Tributária pelo SN", _corta(REG_AP_TRIB_SN.get(prest("regTrib/regApTribSN"), "-"), 77), 2),
+        ("Reg. Apur. Tributária pelo SN para IBS/CBS", _corta(_d(prest("regTrib/regApIBSCBSSN")), 37), 1),
     ])
 
     # --- tomador / destinatário / intermediário ----------------------------------------
@@ -419,6 +507,8 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
         ("Local da Prestação / Sigla UF / País", local, 1),
     ])
     pg.texto_largo("", n("xTribMun") or n("xTribNac"))
+    if s("cServ/cAtvSN"):  # R-DAN-3a: release 4; a linha pode ser suprimida sem dados (NT 008, nota 6)
+        pg.texto_largo("Código da Atividade do Simples Nacional", _corta(s("cServ/cAtvSN"), 167))
     pg.texto_largo("Descrição do Serviço", s("cServ/xDescServ"))
 
     # --- tributação municipal -------------------------------------------------------------
@@ -439,12 +529,16 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
             ("Número Processo Suspensão", _d(tm("exigSusp/nProcesso")), 1),
         ])
     # NT 009 (2.3): vDedRed virou vAjusteBC e vCalcDR virou vCalcAjusteBCISSQN; lê os dois leiautes.
+    ib, ibn = d.sub("IBSCBS"), n.sub("IBSCBS")  # grupo da DPS (o que o emitente informou) e o calculado na NFS-e
     ajuste_bc = v.find("vDedRed") is not None or v.find("vAjusteBC") is not None
-    if tm.find("BM") is not None or ajuste_bc or v("vDescCondIncond/vDescIncond"):
+    # R-DAN-6: "Total de Ajustes" = ajuste do ISSQN + ajuste da base do IBS/CBS
+    total_ajustes = _soma(vn("vCalcDR") or vn("vCalcAjusteBCISSQN") or v("vAjusteBC/vAjusteBCISSQN"),
+                          ibn("valores/vCalcAjusteBCIBSCBS"))
+    if tm.find("BM") is not None or ajuste_bc or total_ajustes or v("vDescCondIncond/vDescIncond"):
         pg.linha_celulas([
             ("Benefício Municipal", _d(tm("BM/nBM")), 1),
             ("Cálculo do BM", _money(vn("vCalcBM")), 1),
-            ("Total Deduções/Reduções", _money(vn("vCalcDR") or vn("vCalcAjusteBCISSQN")), 1),
+            ("Total de Ajustes (Deduções/Reduções)", _money(total_ajustes), 1),
             ("Desconto Incondicionado", _money(v("vDescCondIncond/vDescIncond")), 1),
         ])
     pg.linha_celulas([
@@ -461,17 +555,62 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
         ("Contribuição Previdenciária - Retida", _money(tf("vRetCP")), 1),
         ("Contribuições Sociais - Retidas", _money(tf("vRetCSLL")), 1),
     ])
+    if d("dCompet")[:4] <= "2026":  # NT 008, nota 7: só para competências até o fim de 2026
+        pg.linha_celulas([
+            ("PIS - Débito Apuração Própria", _money(tf("piscofins/vPis")), 1),
+            ("COFINS - Débito Apuração Própria", _money(tf("piscofins/vCofins")), 1),
+            ("Descrição Contrib. Sociais - Retidas", "-", 2),
+        ])
+
+    # --- IBS / CBS (R-DAN-4; NT 008, item 2.1.10) ---------------------------------------------
+    # CST/cClassTrib: em IBSCBS/valores/trib no 1.02; dentro de gIBSCBS no 1.01-RTC (L10)
+    cst = ib("valores/trib/CST") or ib("valores/trib/gIBSCBS/CST")
+    cclass = ib("valores/trib/cClassTrib") or ib("valores/trib/gIBSCBS/cClassTrib")
+    loc_incid = ibn("cLocalidadeIncid")
+    pg.titulo_bloco("TRIBUTAÇÃO IBS / CBS", [
+        ("CST / cClassTrib", f"{_d(cst)} / {_d(cclass)}", 1),
+        ("Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF",
+         " / ".join((_d(ib("cIndOp")), _d(loc_incid), _d(ibn("xLocalidadeIncid")),
+                     _d(UF_POR_CODIGO.get(loc_incid[:2], "")))), 2),
+    ])
+    ajustes_ibs = ""
+    if ib.el is not None:  # somatório da NT, apresentado sem o sinal
+        ajustes_ibs = _soma(v("vDescCondIncond/vDescIncond"), ibn("valores/vCalcAjusteBCIBSCBS"), vn("vISSQN"),
+                            tf("piscofins/vPis"), tf("piscofins/vCofins"), v("vAjusteBC/vAjusteBCIBSCBSComExt"))
+        ajustes_ibs = str(abs(Decimal(ajustes_ibs))) if ajustes_ibs else ""
+    iv, tot_ibs = ibn.sub("valores"), ibn.sub("totCIBS")
     pg.linha_celulas([
-        ("PIS - Débito Apuração Própria", _money(tf("piscofins/vPis")), 1),
-        ("COFINS - Débito Apuração Própria", _money(tf("piscofins/vCofins")), 1),
-        ("Descrição Contrib. Sociais - Retidas", "-", 2),
+        ("Ajustes da Base de Cálculo", _money(ajustes_ibs), 1),
+        ("Base de Cálculo Após Ajustes", _money(iv("vBC")), 1),
+        ("Red. Alíquota IBS / Red. Alíquota CBS",
+         " / ".join(_pct(iv(c)) for c in ("uf/pRedAliqUF", "mun/pRedAliqMun", "fed/pRedAliqCBS")), 1),
+        ("Alíquota - IBS UF / IBS Mun", f"{_pct(iv('uf/pIBSUF'))} / {_pct(iv('mun/pIBSMun'))}", 1),
+    ])
+    pg.linha_celulas([
+        ("Alíq. Efetiva Municipal - IBS", _pct(iv("mun/pAliqEfetMun")), 1),
+        ("Valor Apurado Municipal - IBS", _money(tot_ibs("gIBS/gIBSMunTot/vIBSMun")), 1),
+        ("Alíq. Efetiva Estadual - IBS", _pct(iv("uf/pAliqEfetUF")), 1),
+        ("Valor Apurado Estadual - IBS", _money(tot_ibs("gIBS/gIBSUFTot/vIBSUF")), 1),
+    ])
+    pg.linha_celulas([
+        ("Valor Total Apurado - IBS", _money(tot_ibs("gIBS/vIBSTot")), 1),
+        ("Alíquota - CBS", _pct(iv("fed/pCBS")), 1),
+        ("Alíquota Efetiva - CBS", _pct(iv("fed/pAliqEfetCBS")), 1),
+        ("Valor Total Apurado - CBS", _money(tot_ibs("gCBS/vCBS")), 1),
     ])
 
-    # --- IBS / CBS (não informado por este emissor) ------------------------------------------
-    pg.titulo_bloco("TRIBUTAÇÃO IBS / CBS", [
-        ("CST / cClassTrib", "- / -", 1),
-        ("Indicador de Operação / Código IBGE Incidência / Município Incidência / Sigla UF", "- / - / - / -", 2),
-    ])
+    # --- Simples Nacional (R-DAN-5; NT 008, item 2.1.11): só pode sair do PDF para Não Optante (nota 5) ---
+    if op_simp_nac != "1":
+        sn = tot_ibs.sub("gTribSN")  # campos da release 4: até lá, "-"
+        pg.titulo_bloco("SIMPLES NACIONAL", [
+            ("Receita Bruta no Simples Nacional", _money(iv("vReceitaBrutaSN")), 1),
+        ])
+        pg.linha_celulas([
+            ("Alíq. Total do IBS no Simples Nacional", _pct(sn("pIBSSN")), 1),
+            ("Valor Apurado do IBS no Simples Nacional", _money(sn("vIBSSN")), 1),
+            ("Alíq. da CBS no Simples Nacional", _pct(sn("pCBSSN")), 1),
+            ("Valor Apurado da CBS no Simples Nacional", _money(sn("vCBSSN")), 1),
+        ])
 
     # --- valor total ------------------------------------------------------------------------
     total_ret = vn("vTotalRet")
@@ -480,48 +619,22 @@ def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
         ("Desconto Incondicionado", _money(v("vDescCondIncond/vDescIncond")), 1),
         ("Desconto Condicionado", _money(v("vDescCondIncond/vDescCond")), 1),
     ])
+    # R-DAN-4: total do IBS/CBS = vIBSTot + vCBS; líquido + IBS/CBS = vTotNF, ou vLiq sem o grupo na DPS
+    liquido_ibs = (tot_ibs("vTotNF") if ib.el is not None else "") or vn("vLiq")
     pg.linha_celulas([
         ("Total das Retenções (ISSQN / Federais)", _money(total_ret), 1),
         ("VALOR LÍQUIDO DA NFS-e", _money(vn("vLiq")), 1, {"tam_rotulo": 7, "fonte_valor": NEGRITO}),
-        ("Total do IBS/CBS", "-", 1),
-        ("VALOR LÍQUIDO DA NFS-e + IBS/CBS", _money(vn("vLiq")), 1, {"tam_rotulo": 7, "fonte_valor": NEGRITO}),
+        ("Total do IBS/CBS", _money(_soma(tot_ibs("gIBS/vIBSTot"), tot_ibs("gCBS/vCBS"))), 1),
+        ("VALOR LÍQUIDO DA NFS-e + IBS/CBS", _money(liquido_ibs), 1, {"tam_rotulo": 7, "fonte_valor": NEGRITO}),
     ], sombra={3})
 
-    # --- informações complementares --------------------------------------------------------
-    info: list[str] = []
-    if s("infoCompl/xInfComp"):
-        info.append("Inf. Cont.: " + s("infoCompl/xInfComp"))
-    if d("subst/chSubstda"):  # nota substituta: logo depois de "Inf. Cont.:" (NT 008, nota 8)
-        info.append("NFS-e Subst.: " + d("subst/chSubstda"))
-    if n("xOutInf"):
-        info.append(n("xOutInf"))
-    ce = s.sub("comExt")
-    if ce.el is not None and (ce("vServMoeda") or ce("vFatura")):  # vServMoeda no 1.01; vFatura (opcional) no 1.02
-        moeda = dominios.MOEDAS.get(ce("tpMoeda"), (f"moeda {ce('tpMoeda')}",))[0]
-        if ce("vServMoeda"):
-            info.append(f"Comércio exterior: valor do serviço em moeda estrangeira {moeda} "
-                        f"{fmt_money(Decimal(ce('vServMoeda')))[3:]}.")
-        else:
-            info.append(f"Comércio exterior: valor da fatura em moeda estrangeira {moeda} "
-                        f"{fmt_money(Decimal(ce('vFatura')))[3:]}.")
-    tot = v.sub("trib/totTrib")
-    if tot("pTotTribSN"):
-        info.append(f"Totais aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: {_pct(tot('pTotTribSN'))}")
-    elif tot.find("vTotTrib") is not None:
-        info.append("Totais aproximados dos Tributos cfe. Lei nº 12.741/2012: "
-                    f"Federais: {_money(tot('vTotTrib/vTotTribFed'))}; Estaduais: {_money(tot('vTotTrib/vTotTribEst'))}; "
-                    f"Municipais: {_money(tot('vTotTrib/vTotTribMun'))};")
-    elif tot.find("pTotTrib") is not None:
-        info.append("Totais aproximados dos Tributos cfe. Lei nº 12.741/2012: "
-                    f"Federais: {_pct(tot('pTotTrib/pTotTribFed'))}; Estaduais: {_pct(tot('pTotTrib/pTotTribEst'))}; "
-                    f"Municipais: {_pct(tot('pTotTrib/pTotTribMun'))};")
-    else:
-        info.append("Totais aproximados dos Tributos cfe. Lei nº 12.741/2012: Federais: -; Estaduais: -; Municipais: -;")
+    # --- informações complementares (R-DAN-7; NT 008, item 2.1.13 e notas 8 a 12) --------------
+    texto_info = _informacoes(d, n, s, v)
     pg.linha()
     c.setFont(NEGRITO, 7)
     c.drawString(L + 0.12 * cm, pg.y - 9, "INFORMAÇÕES COMPLEMENTARES")
     pg.y -= 12
-    pg.texto_largo("", "\n".join(info))
+    pg.texto_largo("", texto_info)
 
     # --- borda da página ----------------------------------------------------------------------
     c.setLineWidth(1)

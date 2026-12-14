@@ -1,7 +1,7 @@
 """Extrai dados de um PDF de NFS-e do padrão nacional.
 
 Suporta:
-  * DANFSe v1.0 e v2.0 (NT 008/2026) - layout em grade: rótulo em cima, valor embaixo, em colunas;
+  * DANFSe v1.0, v2.0 e v2.1 (NT 008/2026) - layout em grade: rótulo em cima, valor embaixo, em colunas;
   * impressão da página da Consulta Pública / Emissor Nacional - layout em lista: rótulo e valor
     em linhas consecutivas.
 
@@ -32,6 +32,7 @@ SECOES_GRADE = {
     "trib": ["TRIBUTAÇÃO MUNICIPAL", "TRIBUTAÇÃO MUNICIPAL (ISSQN)"],
     "fed": ["TRIBUTAÇÃO FEDERAL", "TRIBUTAÇÃO FEDERAL (EXCETO CBS)"],
     "ibs": ["TRIBUTAÇÃO IBS / CBS"],
+    "sn": ["SIMPLES NACIONAL"],  # DANFSe v2.1 (NT 008 v1.03)
     "total": ["VALOR TOTAL DA NFS-E"],
     "aprox": ["TOTAIS APROXIMADOS DOS TRIBUTOS"],
     "info": ["INFORMAÇÕES COMPLEMENTARES"],
@@ -66,6 +67,12 @@ ROTULOS_GRADE = {
         "IRRF, CP, CSLL - Retidos", "PIS/COFINS Retidos", "Valor Líquido da NFS-e",
         "Total das Retenções (ISSQN / Federais)", "Total do IBS/CBS", "VALOR LÍQUIDO DA NFS-e + IBS/CBS",
         "Federais", "Estaduais", "Municipais",
+        # DANFSe v2.1 (NT 008 v1.03)
+        "Reg. Apur. Tributária pelo SN para IBS/CBS", "Código da Atividade do Simples Nacional",
+        "Total de Ajustes (Deduções/Reduções)", "Ajustes da Base de Cálculo", "Base de Cálculo Após Ajustes",
+        "Receita Bruta no Simples Nacional", "Alíq. Total do IBS no Simples Nacional",
+        "Valor Apurado do IBS no Simples Nacional", "Alíq. da CBS no Simples Nacional",
+        "Valor Apurado da CBS no Simples Nacional",
         "Data Cientificação", "Identificação e Assinatura", "Nº NFS-e / Chave NFS-e",
     ],
     # pessoas
