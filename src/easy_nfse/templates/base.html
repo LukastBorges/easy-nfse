@@ -512,6 +512,15 @@
       <a href="https://github.com/LukastBorges/easy-nfse/releases" target="_blank" rel="noopener" class="inline-flex items-center gap-1 font-medium text-acento hover:underline">Todas as versões no GitHub{{ icone('external-link', 'size-3.5') }}</a>
     </div>
   </dialog>
+  {# detalhes de uma NFS-e emitida (situação e eventos); altura definida pelo mesmo motivo das notas (WKWebView) #}
+  <dialog id="nota" aria-labelledby="nota-titulo"
+          class="flex h-[min(40rem,calc(100dvh-2rem))] w-[min(36rem,calc(100%-2rem))] flex-col dialogo [&:not([open])]:hidden">
+    <div class="flex items-center justify-between gap-3 border-b border-borda px-6 py-4">
+      <h2 id="nota-titulo" class="flex items-center gap-2 text-base font-semibold">{{ icone('list-details', 'size-5 text-rotulo') }}Detalhes da nota</h2>
+      <form method="dialog"><button class="rounded-lg p-1.5 text-rotulo hover:bg-vidro" aria-label="Fechar" title="Fechar">{{ icone('x') }}</button></form>
+    </div>
+    <div id="nota-conteudo" class="min-h-0 flex-1 overflow-y-auto px-6 py-5 focus:outline-none" tabindex="-1" autofocus></div>
+  </dialog>
   {# cadastro de prestador/tomador aberto do template ou da emissão; altura definida pelo mesmo motivo das notas #}
   <dialog id="cadastro" aria-labelledby="cadastro-titulo"
           class="flex h-[min(46rem,calc(100dvh-2rem))] w-[min(46rem,calc(100%-2rem))] flex-col dialogo [&:not([open])]:hidden">

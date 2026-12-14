@@ -132,18 +132,41 @@ def main() -> None:
         storage.save_template(t)
 
     hoje = dt.datetime.now()
+    chaves = {}
     for dias, t, tomador, valor, moeda, numero in [(12, templates[0], "Acme Corporation, Inc.", "38420.00", "7000.00", "2271"),
-                                                   (15, templates[1], "Pixel Labs LLC", "12150.00", "2200.00", "2104"),
+                                                   (14, templates[1], "Pixel Labs LLC", "12150.00", "2200.00", "2105"),
+                                                   (15, templates[1], "Pixel Labs LLC", "12510.00", "2200.00", "2104"),
                                                    (29, templates[2], "Horta Digital Ltda", "4800.00", "", "812"),
                                                    (42, templates[0], "Acme Corporation, Inc.", "38420.00", "7000.00", "1180")]:
         quando = hoje - dt.timedelta(days=dias)
         chave = f"3106200210{t.prestador_id[:4]:0<4}{numero:0>9}{dias:0>4}".ljust(50, "0")[:50]
+        chaves[numero] = chave
         e = Emissao(chave_acesso=chave, numero_nfse=numero, id_dps=f"DPS{chave[:42]}", serie="1", n_dps=int(numero) % 50,
                     ambiente="2", template_id=t.id, template_nome=t.nome, prestador_id=t.prestador_id,
                     tomador_id=t.tomador_id, tomador=tomador, valor=valor, valor_moeda=moeda, moeda="USD" if moeda else "",
-                    competencia=f"{quando:%Y-%m-%d}", emitida_em=quando)
+                    competencia=f"{quando:%Y-%m-%d}", emitida_em=quando,
+                    chave_substituida=chaves.get("2104", "") if numero == "2105" else "")
         storage.save_emissao(e, b"<DPS/>", None, {"demo": True})
+    # situações (eventos fictícios): 2104 substituída pela 2105, 812 cancelada, 1180 em análise fiscal
+    storage.salvar_evento(chaves["2104"], _evento(chaves["2104"], "105102", hoje - dt.timedelta(days=14),
+                                                  cMotivo="99", xMotivo="Valor corrigido na substituta",
+                                                  chSubstituta=chaves["2105"]))
+    storage.salvar_evento(chaves["812"], _evento(chaves["812"], "101101", hoje - dt.timedelta(days=27),
+                                                 cMotivo="2", xMotivo="Serviço não prestado no mês"))
+    storage.salvar_evento(chaves["1180"], _evento(chaves["1180"], "101103", hoje - dt.timedelta(days=5),
+                                                  cMotivo="1", xMotivo="Nota emitida com o tomador errado"))
     print(f"Dados fictícios criados em {pasta}")
+
+
+def _evento(chave: str, tipo: str, quando: dt.datetime, **grupo: str) -> bytes:
+    """<evento> fictício, como a Sefin devolve (sem assinatura)."""
+    dh = quando.strftime("%Y-%m-%dT%H:%M:%S-03:00")
+    campos = "".join(f"<{k}>{v}</{k}>" for k, v in grupo.items())
+    return (f'<evento xmlns="http://www.sped.fazenda.gov.br/nfse" versao="1.02"><infEvento Id="EVT{chave}{tipo}001">'
+            f"<verAplic>demo</verAplic><ambGer>2</ambGer><nSeqEvento>1</nSeqEvento><dhProc>{dh}</dhProc><nDFSe>1</nDFSe>"
+            f'<pedRegEvento versao="1.02"><infPedReg Id="PRE{chave}{tipo}"><tpAmb>2</tpAmb><verAplic>demo</verAplic>'
+            f"<dhEvento>{dh}</dhEvento><CNPJAutor>00000000000000</CNPJAutor><chNFSe>{chave}</chNFSe>"
+            f"<e{tipo}><xDesc>x</xDesc>{campos}</e{tipo}></infPedReg></pedRegEvento></infEvento></evento>").encode()
 
 
 if __name__ == "__main__":

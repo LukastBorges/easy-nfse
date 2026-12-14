@@ -46,8 +46,33 @@ TRIB_ISSQN = {"1": "Operação Tributável", "2": "Imunidade", "3": "Exportaçã
 RET_ISSQN = {"1": "Não Retido", "2": "Retido pelo Tomador", "3": "Retido pelo Intermediário"}
 EMITENTE = {"1": "Prestador", "2": "Tomador", "3": "Intermediário"}
 FINALIDADE = {"0": "NFS-e regular", "1": "NFS-e de crédito", "2": "NFS-e de débito"}
-SITUACAO = {"100": "NFS-e Gerada", "101": "NFS-e de Substituição Gerada",
-            "102": "NFS-e de Decisão Judicial", "103": "NFS-e Avulsa"}
+# cStat do leiaute (TStat): não existe "cancelada"; isso vem dos eventos (marca d'água, abaixo)
+SITUACAO = {"100": "NFS-e Gerada", "102": "NFS-e de Decisão Judicial ou Administrativa", "103": "NFS-e Avulsa",
+            "107": "NFS-e MEI"}
+# Marca d'água da NT 008 (itens 2.5.1 e 2.5.2), pela situação da nota (docs/eventos/plano.md, R-DAN-1)
+MARCAS = {"cancelada": "CANCELADA", "substituida": "SUBSTITUÍDA"}
+
+
+def _marca_dagua(c: Canvas, texto: str) -> None:
+    """Na diagonal, subindo da esquerda para a direita, por cima do conteúdo, cinza K35, Helvetica (como a Arial
+    da NT 008) e com no mínimo 50 pt: aqui 80 pt, ou o que couber na diagonal da página."""
+    largura, altura = A4
+    c.saveState()
+    c.setFillGray(0.65)  # K35 = 35% de preto
+    tamanho = 80
+    while tamanho > 50 and c.stringWidth(texto, "Helvetica-Bold", tamanho) > 0.85 * (largura ** 2 + altura ** 2) ** 0.5:
+        tamanho -= 2
+    c.setFont("Helvetica-Bold", tamanho)
+    c.translate(largura / 2, altura / 2)
+    c.rotate(55)
+    c.drawCentredString(0, -tamanho / 3, texto)
+    c.restoreState()
+
+
+def _situacao_cstat(cstat: str) -> str:
+    """Descrição do cStat; acima de 37 caracteres, corta com "..." (NT 008, tabela 2.4.5)."""
+    texto = SITUACAO.get(cstat, _d(cstat))
+    return texto if len(texto) <= 37 else texto[:37] + "..."
 
 
 # --------------------------------------------------------------------------------------
@@ -242,8 +267,12 @@ class _Pagina:
         self.linha_celulas([(rotulo, valor, 4, {"tam_valor": tam})])
 
 
-def gerar(nfse_xml: bytes) -> bytes:
-    """Gera o PDF do DANFSe v2.0 para o XML de uma NFS-e do padrão nacional."""
+def gerar(nfse_xml: bytes, situacao: str | None = None) -> bytes:
+    """Gera o PDF do DANFSe para o XML de uma NFS-e do padrão nacional.
+
+    `situacao` ("cancelada" ou "substituida") vem dos eventos da nota e põe a marca d'água da NT 008; o XML da nota
+    não muda com cancelamento nem substituição.
+    """
     root = etree.fromstring(nfse_xml, etree.XMLParser(resolve_entities=False, no_network=True))
     inf_el = root.xpath("//*[local-name()='infNFSe']")
     if not inf_el:
@@ -300,7 +329,7 @@ def gerar(nfse_xml: bytes) -> bytes:
     ])
     pg.linha_celulas([
         ("EMITENTE DA NFS-e", EMITENTE.get(d("tpEmit"), "-"), 1, rot),
-        ("SITUAÇÃO DA NFS-e", SITUACAO.get(n("cStat"), _d(n("cStat"))), 1, rot),
+        ("SITUAÇÃO DA NFS-e", _situacao_cstat(n("cStat")), 1, rot),
         ("FINALIDADE", _finalidade(d, n), 1, rot),
     ], sombra={0})
     # QR Code (x = 17,48 cm; y = 1,67 cm; mín. 1,52 cm)
@@ -461,7 +490,9 @@ def gerar(nfse_xml: bytes) -> bytes:
     # --- informações complementares --------------------------------------------------------
     info: list[str] = []
     if s("infoCompl/xInfComp"):
-        info.append(s("infoCompl/xInfComp"))
+        info.append("Inf. Cont.: " + s("infoCompl/xInfComp"))
+    if d("subst/chSubstda"):  # nota substituta: logo depois de "Inf. Cont.:" (NT 008, nota 8)
+        info.append("NFS-e Subst.: " + d("subst/chSubstda"))
     if n("xOutInf"):
         info.append(n("xOutInf"))
     ce = s.sub("comExt")
@@ -495,6 +526,8 @@ def gerar(nfse_xml: bytes) -> bytes:
     # --- borda da página ----------------------------------------------------------------------
     c.setLineWidth(1)
     c.rect(L, 0.30 * cm, R - L, A4[1] - 0.60 * cm, stroke=1, fill=0)
+    if situacao in MARCAS:
+        _marca_dagua(c, MARCAS[situacao])
     c.showPage()
     c.save()
     return buf.getvalue()

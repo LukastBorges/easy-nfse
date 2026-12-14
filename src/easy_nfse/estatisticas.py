@@ -35,6 +35,7 @@ class Resumo:
     total: Decimal = Decimal(0)
     notas: int = 0
     testes: int = 0
+    canceladas: int = 0  # canceladas ou substituídas no período (fora da soma)
     moedas: dict[str, Decimal] = field(default_factory=dict)  # exportação: total na moeda estrangeira
     anterior: Decimal = Decimal(0)
     anterior_nome: str = ""  # "no mesmo período de 2025", "nos 30 dias anteriores"…
@@ -111,7 +112,10 @@ def _barras(inicio: date, fim: date) -> tuple[list[tuple[date, Barra]], bool]:
 
 
 def resumir(emissoes: list[Emissao], periodo: str = "ano", hoje: date | None = None,
-            de: date | None = None, ate: date | None = None) -> Resumo:
+            de: date | None = None, ate: date | None = None, situacoes: dict[str, str] | None = None) -> Resumo:
+    """Soma as notas de Produção pela competência. `situacoes` (chave → estado) tira da soma as canceladas e as
+    substituídas, inclusive no período anterior (docs/eventos/plano.md, R-SIT-6); a substituta conta normalmente."""
+    fora = {chave for chave, estado in (situacoes or {}).items() if estado in ("cancelada", "substituida")}
     hoje = hoje or date.today()
     periodo, inicio, fim = intervalo(periodo, hoje, de, ate)
     ini_ant, fim_ant, anterior_nome = _anterior(periodo, inicio, fim)
@@ -124,12 +128,16 @@ def resumir(emissoes: list[Emissao], periodo: str = "ano", hoje: date | None = N
             comp = date.fromisoformat(e.competencia[:10])
         except ValueError:
             continue
-        if ini_ant <= comp <= fim_ant and e.ambiente == "1":
+        cancelada = e.chave_acesso in fora
+        if ini_ant <= comp <= fim_ant and e.ambiente == "1" and not cancelada:
             r.anterior += Decimal(e.valor or 0)
         if not inicio <= comp <= fim:
             continue
         if e.ambiente != "1":
             r.testes += 1
+            continue
+        if cancelada:
+            r.canceladas += 1
             continue
         valor = Decimal(e.valor or 0)
         r.notas += 1

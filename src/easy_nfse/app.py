@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import subprocess
 import threading
 from contextlib import asynccontextmanager, contextmanager
-from datetime import date, datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 from typing import Any
@@ -22,12 +23,13 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import ValidationError
 
-from . import adn, atualizacao, danfse, dominios, dps, estatisticas, ibge, importers, ptax, sefin, storage
+from . import adn, atualizacao, danfse, dominios, dps, estatisticas, eventos, ibge, importers, ptax, sefin, storage
 from .certificado import Certificado, CertificadoError
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
 from .sefin import CONSULTA_PUBLICA, SefinClient, SefinError
 from .util import digits, fmt_doc, fmt_money, parse_money, split_municipio_uf, strip_accents
 from .util import doc as doc_norm
+from .util import documento_da_chave
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -201,6 +203,7 @@ def criar_adn(cert, ambiente: str, *, verificar_tls: bool = True, timeout: float
     return adn.AdnClient(cert, ambiente, verificar_tls=verificar_tls, timeout=timeout)
 
 
+log = logging.getLogger(__name__)
 LEIAUTE_EMERGENCIA = "EASY_NFSE_LEIAUTE_PRODUCAO"  # "1.01" = modo de emergência (sai no 1º PR depois de 01/01/2027)
 
 
@@ -368,6 +371,7 @@ def index(request: Request, prestador_id: str = "", tomador_id: str = ""):
         c = certificado_do_prestador(certs, p)
         cert_templates[t.id] = (c, problema_certificado(certs, p, c))
     return render(request, "index.html", cfg=cfg, templates=templates, ultimas=ultimas, emissoes=emissoes[:5],
+                  situacoes=situacoes(),
                   certs=certs, cert_templates=cert_templates, escolhido=escolhido, **_filtros(templates))
 
 
@@ -768,7 +772,7 @@ def pagina_emissao(request: Request, template_id: str, prestador_id: str | None 
                   problema_cert=problema_certificado(certs, t.prestador, cert),
                   prestadores=storage.list_prestadores(), tomadores=storage.list_tomadores(),
                   digitado={k: q.get(k, "") for k in ("competencia", "valor", "valor_moeda", "descricao")},
-                  emissoes=[e for e in storage.list_emissoes() if e.template_id == t.id][:5])
+                  emissoes=[e for e in storage.list_emissoes() if e.template_id == t.id][:5], situacoes=situacoes())
 
 
 def _dados_emissao(cfg: Config, t: Template, competencia: str, valor: str, descricao: str,
@@ -962,11 +966,132 @@ def _proxima_dps(cfg: Config, emissoes: list[Emissao]) -> dict | None:
     return {"prestador": p, "outros": len(prestadores) - 1, **_numeracao(cfg, doc_norm(p.documento))}
 
 
+# --------------------------------------------------------------------------------------
+# eventos da nota: situação (docs/eventos/plano.md, F1)
+# --------------------------------------------------------------------------------------
+
+PLANO_B = ("101101", "105102", "101103", "105104", "105105", "305101")  # tipos consultados na Sefin, um a um
+NOTA_RECENTE = timedelta(days=30)  # o ADN pode ainda não ter os eventos de uma nota nova (dúvida 11.6)
+
+
+def certificado_para_evento(certs: list[dict], doc: str) -> dict | None:
+    """D4: o certificado do documento exato (não vencido, de validade mais longa); na falta, um da mesma raiz de
+    CNPJ (8 primeiros caracteres). Não use `problema_certificado`, que é regra da emissão (E0718)."""
+    validos = [c for c in certs if c["ok"] and not c["vencido"] and c["documento"]]
+    candidatos = [c for c in validos if c["documento"] == doc]
+    if not candidatos and len(doc) == 14:
+        candidatos = [c for c in validos if len(c["documento"]) == 14 and c["documento"][:8] == doc[:8]]
+    return max(candidatos, key=lambda c: c["validade"], default=None)
+
+
+def situacoes() -> dict[str, eventos.Situacao]:
+    """Situação de cada nota com eventos conhecidos, numa leitura do índice (sem abrir .pfx nem a rede)."""
+    return {chave: eventos.situacao([eventos.EventoLido.from_dict(d) for d in item.get("eventos", [])])
+            for chave, item in storage.indice_eventos().items()}
+
+
+def _guardar_evento(chave: str, xml: bytes) -> None:
+    try:
+        storage.salvar_evento(chave, xml)
+    except (eventos.EventoError, ValueError) as exc:  # um evento ilegível não impede guardar os outros
+        log.warning("evento da nota %s ignorado: %s", chave, exc)
+
+
+def atualizar_eventos(cfg: Config, e: Emissao) -> list[eventos.EventoLido]:
+    """Busca os eventos da nota no ADN e, se ele falhar (ou estiver atrasado numa nota recente), na Sefin, tipo a
+    tipo (plano B). Usa o ambiente e a versão da nota (D3) e o certificado do documento da chave (D4)."""
+    chave = e.chave_acesso
+    doc = documento_da_chave(chave)
+    info = certificado_para_evento(info_certificados(cfg), doc)
+    if not info:
+        raise CertificadoError(f"Adicione o certificado de {fmt_doc(doc)} em Configurações para consultar esta nota.")
+    cert = abrir_certificado(cfg, info["id"])
+    antes = {ev.id for ev in storage.eventos_de(chave)}
+    tipos_b: tuple[str, ...] = ()
+    try:
+        with criar_adn(cert, e.ambiente, verificar_tls=cfg.verificar_tls, timeout=30) as cli:
+            docs = cli.eventos_da_nota(chave)
+        for d in docs:
+            _guardar_evento(chave, d.xml)
+        if not docs and datetime.now() - e.emitida_em < NOTA_RECENTE:
+            tipos_b = ("101101", "105102")
+    except (adn.AdnError, httpx.HTTPError) as exc:  # inclui E2241 (o ADN não reconhece o certificado)
+        log.info("ADN indisponível para a nota %s (%s): plano B na Sefin", chave, exc)
+        tipos_b = PLANO_B
+    if tipos_b:
+        versao = "1.02" if e.ambiente == "2" else e.versao_leiaute  # a restrita só aceita 1.02 (base única)
+        with criar_sefin(cert, e.ambiente, versao=versao, verificar_tls=cfg.verificar_tls, timeout=30) as cli:
+            for tipo in tipos_b:
+                if xml := cli.consultar_evento(chave, tipo):
+                    _guardar_evento(chave, xml)
+    storage.marcar_atualizado(chave)
+    depois = storage.eventos_de(chave)
+    if {ev.id for ev in depois} != antes:
+        storage.invalidar_danfse(e)  # a marca d'água pode ter mudado
+    return depois
+
+
+def _emissao_ou_404(chave: str) -> Emissao:
+    e = storage.find_emissao(chave) or storage.find_emissao(doc_norm(chave))
+    if not e:
+        raise HTTPException(404, "Nota não encontrada.")
+    return e
+
+
+def _detalhes(request: Request, e: Emissao, **ctx: Any) -> HTMLResponse:
+    evs = storage.eventos_de(e.chave_acesso)
+    s = eventos.situacao(evs)
+    item = storage.indice_eventos().get(e.chave_acesso, {})
+    substituta = storage.find_emissao(s.ch_substituta) if s.ch_substituta else None
+    original = storage.find_emissao(e.chave_substituida) if e.chave_substituida else None
+    return render(request, "partials/nota_detalhes.html", e=e, eventos=evs, situacao=s,
+                  atualizado_em=item.get("atualizado_em", ""), substituta=substituta, original=original, **ctx)
+
+
+@app.get("/emissoes/{chave}/detalhes", response_class=HTMLResponse)
+def nota_detalhes(request: Request, chave: str):
+    return _detalhes(request, _emissao_ou_404(chave))
+
+
+@app.post("/emissoes/{chave}/eventos/atualizar", response_class=HTMLResponse)
+def nota_atualizar(request: Request, chave: str):
+    e = _emissao_ou_404(chave)
+    cfg = storage.load_config()
+    try:
+        with _emissao_em_andamento():
+            atualizar_eventos(cfg, e)
+    except CertificadoError as exc:
+        return _detalhes(request, e, erro=str(exc))
+    except SefinError as exc:
+        return _detalhes(request, e, erro="A Sefin recusou a consulta: " + "; ".join(exc.mensagens))
+    except httpx.HTTPError as exc:
+        return _detalhes(request, e, erro=f"Sem conexão com a Sefin e o Ambiente Nacional ({type(exc).__name__}). "
+                                          "Tente de novo em instantes.")
+    resp = _detalhes(request, e, ok="Situação atualizada.")
+    resp.headers["HX-Trigger"] = json.dumps({"nota-atualizada": {"chave": e.chave_acesso}})
+    return resp
+
+
+@app.get("/emissoes/{chave}/eventos/{arquivo}")
+def baixar_evento(chave: str, arquivo: str):
+    e = _emissao_ou_404(chave)
+    ev = next((x for x in storage.eventos_de(e.chave_acesso)
+               if not x.provisorio and x.arquivo and Path(x.arquivo).name == arquivo), None)
+    if not ev:
+        raise HTTPException(404)
+    path = (storage.DATA_DIR / ev.arquivo).resolve()
+    if storage.DATA_DIR not in path.parents or not path.exists():
+        raise HTTPException(404)
+    return FileResponse(path, media_type="application/xml", filename=f"evento-{arquivo}")
+
+
 def _historico(request: Request, periodo: str = "ano", de: str = "", ate: str = "", **ctx: Any) -> HTMLResponse:
     cfg = storage.load_config()
     emissoes = storage.list_emissoes()
-    resumo = estatisticas.resumir(emissoes, periodo, de=_data(de), ate=_data(ate))
-    return render(request, "historico.html", cfg=cfg, emissoes=emissoes, resumo=resumo,
+    sits = situacoes()
+    resumo = estatisticas.resumir(emissoes, periodo, de=_data(de), ate=_data(ate),
+                                  situacoes={k: v.estado for k, v in sits.items()})
+    return render(request, "historico.html", cfg=cfg, emissoes=emissoes, resumo=resumo, situacoes=sits,
                   periodos=estatisticas.PERIODOS, proxima=_proxima_dps(cfg, emissoes), **ctx)
 
 
@@ -986,8 +1111,9 @@ def baixar_arquivo(chave: str, arquivo: str, download: int = 0):
     path = pasta / arquivo
     if arquivo == "danfse.pdf":
         xml = pasta / "nfse.xml"
-        if not path.exists() and xml.exists():
-            path.write_bytes(danfse.gerar(xml.read_bytes()))
+        if not path.exists() and xml.exists():  # apagado quando a situação muda (storage.invalidar_danfse)
+            estado = eventos.situacao(storage.eventos_de(e.chave_acesso)).estado
+            path.write_bytes(danfse.gerar(xml.read_bytes(), situacao=estado if estado in danfse.MARCAS else None))
         nome = f"NFS-e {e.numero_nfse or chave} - {e.tomador or e.template_nome}.pdf".replace("/", "-")
         if not path.exists():
             raise HTTPException(404, "XML da NFS-e não disponível para gerar o PDF.")

@@ -181,6 +181,17 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   `transport=httpx.MockTransport` (`tests/fakes.py` tem XML e respostas sintéticas). Nenhum teste usa rede.
 - Cancelamento, análise fiscal e substituição só valem para notas de Produção restrita até o roteiro do dono passar
   (`eventos.LIBERADO_EM_PRODUCAO`).
+- **Situação na tela** (F1): `app.atualizar_eventos` consulta o ADN e, se ele falhar (ou não tiver nada numa nota de
+  menos de 30 dias), a Sefin tipo a tipo (`app.PLANO_B`). As páginas usam `app.situacoes()` (uma leitura do índice,
+  sem rede nem `.pfx`) e a macro `selo_situacao` (`_macros.html`). Estatísticas tiram canceladas e substituídas da
+  soma, inclusive do período anterior. O diálogo `#nota` (`base.html`, `partials/nota_detalhes.html`) abre por
+  `data-abrir-nota="<chave>"`; a rota de atualizar responde `HX-Trigger: nota-atualizada`, que recarrega a lista.
+- As rotas `/emissoes/{chave}/detalhes`, `/emissoes/{chave}/eventos/...` ficam **antes** de
+  `/emissoes/{chave}/{arquivo}`, que casa com qualquer nome e responderia 404.
+- **DANFSe** de nota cancelada ou substituída leva a marca d'água da NT 008 (`danfse.gerar(xml, situacao=...)`); o
+  `danfse.pdf` guardado é apagado quando os eventos mudam (`storage.invalidar_danfse`) e refeito no próximo download.
+  A substituta traz "NFS-e Subst.: <chave>" depois de "Inf. Cont.:". O texto girado não sai inteiro no
+  `extract_text` do pdfplumber: nos testes, junte `page.chars`.
 
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 

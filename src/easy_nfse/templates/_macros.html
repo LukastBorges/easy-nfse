@@ -39,3 +39,17 @@
   </div>
 </div>
 {%- endmacro %}
+
+{# Selo da situação da nota (eventos; docs/eventos/plano.md, T1.3). `sit` é eventos.Situacao ou none. Em Produção
+   restrita o "teste" toma o lugar do "autorizada"; as outras situações aparecem junto com ele. #}
+{% macro selo_situacao(e, sit, mostrar_autorizada=True) -%}
+{%- set estado = sit.estado if sit else 'autorizada' -%}
+{%- set selo = 'inline-flex items-center gap-1 rounded border px-1.5 py-px text-[11px] font-semibold' -%}
+{%- if estado == 'cancelada' -%}<span class="{{ selo }} border-perigo/35 bg-perigo/10 text-perigo">{{ icone('ban', 'size-3') }}cancelada</span>
+{%- elif estado == 'substituida' -%}<span class="{{ selo }} border-borda bg-vidro text-texto-2">{{ icone('replace', 'size-3') }}substituída</span>
+{%- elif estado == 'analise_pendente' -%}<span class="{{ selo }} border-mostarda/30 bg-mostarda/10 text-acento">{{ icone('clock-exclamation', 'size-3') }}em análise</span>
+{%- endif -%}
+{%- if e.ambiente == '2' -%}<span class="{{ selo }} ml-1 border-mostarda/30 bg-mostarda/10 text-acento">teste</span>
+{%- elif estado == 'autorizada' and mostrar_autorizada -%}<span class="{{ selo }} border-sucesso/35 bg-sucesso/10 text-sucesso">autorizada</span>
+{%- endif -%}
+{%- endmacro %}

@@ -309,3 +309,23 @@ document.addEventListener("cadastro-salvo", (e) => {
   });
   document.getElementById("cadastro")?.close();
 });
+
+// Detalhes de uma NFS-e (situação e eventos): data-abrir-nota="<chave>" abre o diálogo #nota (base.html).
+document.addEventListener("click", (e) => {
+  const item = e.target.closest && e.target.closest("[data-abrir-nota]");
+  if (!item) return;
+  e.preventDefault();
+  const dlg = document.getElementById("nota");
+  dlg.querySelector("#nota-conteudo").innerHTML = '<p class="py-6 text-center text-sm text-rotulo">Carregando…</p>';
+  if (!dlg.open) dlg.showModal();
+  htmx.ajax("GET", `/emissoes/${encodeURIComponent(item.dataset.abrirNota)}/detalhes`, "#nota-conteudo");
+});
+document.getElementById("nota")?.addEventListener("click", (e) => {
+  if (e.target.id === "nota") e.target.close(); // clique no fundo fecha
+});
+// A situação de uma nota mudou (HX-Trigger "nota-atualizada"): recarrega a lista e o resumo, se a página os tiver.
+document.body.addEventListener("nota-atualizada", () => {
+  for (const alvo of ["#lista-emissoes", "#resumo"]) {
+    if (document.querySelector(alvo)) htmx.ajax("GET", location.href, { target: alvo, select: alvo, swap: "outerHTML" });
+  }
+});
