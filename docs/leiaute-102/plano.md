@@ -15,7 +15,7 @@ para o `AGENTS.md`).
 | G1 — roteiro do dono na restrita | feito (14/12/2026): exportação 1.02 com IBS/CBS aceita, chave com letras, importação pela chave e teste de conexão OK; operação interna do Simples sem IBS/CBS aceita (E0855 não aplicada); repetir depois da release 4 | — |
 | D — CNPJ alfanumérico | feita | #33 |
 | B — IBS/CBS no template | feita | #35 |
-| E — DANFSe v2.1 | feita (campos da release 4 com "-" até o XSD) | branch `feat/leiaute-102-fase-e` |
+| E — DANFSe v2.1 | feita (campos da release 4 com "-" até o XSD) | #56 |
 | F — monitor e fechamento da #26 | feita (retrato revisado em 14/12/2026) | #40, #42 |
 | G2 — primeira nota 1.02 em Produção | pendente | — |
 | C — release 4 (Simples Nacional) | aguardando XSD oficial (G3) | — |
