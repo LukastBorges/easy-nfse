@@ -46,11 +46,14 @@ def pais_por_nome(nome: str) -> str:
     return ""
 
 
+VERSAO_LEIAUTE = "1.02"  # versão de emissão; as telas oferecem os valores dela
+
+
 @lru_cache(maxsize=None)
-def _enum_xsd(tipo: str) -> dict[str, str]:
-    """Lê os valores e descrições de um tipo enumerado do XSD (tiposSimples)."""
+def _enum_xsd(tipo: str, versao: str = VERSAO_LEIAUTE) -> dict[str, str]:
+    """Lê os valores e descrições de um tipo enumerado do XSD (tiposSimples da versão do leiaute)."""
     xs = "{http://www.w3.org/2001/XMLSchema}"
-    tree = etree.parse(str(_BASE / "xsd" / "tiposSimples_v1.01.xsd"))
+    tree = etree.parse(str(_BASE / "xsd" / versao / f"tiposSimples_v{versao}.xsd"))
     st = tree.find(f".//{xs}simpleType[@name='{tipo}']")
     valores = [e.get("value") for e in st.iter(f"{xs}enumeration")]
     doc = " ".join("".join(st.find(f".//{xs}documentation").itertext()).split())

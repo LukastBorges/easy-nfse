@@ -12,9 +12,23 @@ import httpx
 from .certificado import Certificado
 
 BASE_URL = {
-    "1": "https://sefin.nfse.gov.br/SefinNacional",
-    "2": "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",
+    "1": "https://sefin.nfse.gov.br/SefinNacional",  # Produção, leiaute 1.01 ("Ambiente 1")
+    "2": "https://sefin.producaorestrita.nfse.gov.br/SefinNacional",  # Produção restrita: base única, só 1.02
 }
+BASE_PRODUCAO_V2 = "https://sefin.nfse.gov.br/v2"  # Produção, leiaute 1.02 ("Ambiente 2", desde 08/12/2026)
+ID_DPS_TESTE = "0" * 7 + "2" + "0" * 34  # 42 caracteres; o tpInsc (posição 8) tem de ser 1 ou 2 no TSIdDPS 1.02
+
+
+def base_sefin(ambiente: str, versao: str) -> str:
+    """Base da Sefin para (ambiente, versão do leiaute).
+
+    Produção tem um endpoint por versão; a Produção restrita tem um só (que aceita apenas o 1.02).
+    """
+    if ambiente == "1" and versao == "1.02":
+        return BASE_PRODUCAO_V2
+    if ambiente in BASE_URL and versao in ("1.01", "1.02"):
+        return BASE_URL[ambiente]
+    raise ValueError(f"ambiente {ambiente!r} ou leiaute {versao!r} desconhecido")
 CONSULTA_PUBLICA = "https://www.nfse.gov.br/ConsultaPublica/?tpc=1&chave={chave}"
 
 
@@ -73,12 +87,21 @@ def _mensagens(payload: dict, chave: str = "erros") -> list[str]:
 
 
 class SefinClient:
-    def __init__(self, cert: Certificado, ambiente: str, verificar_tls: bool = True, timeout: float = 60):
-        self.base = BASE_URL[ambiente]
+    """Cliente da Sefin para um ambiente e uma versão do leiaute.
+
+    `versao` é obrigatório e só por nome: esquecê-lo não pode mandar a chamada calada para outro endpoint.
+    `transport` serve aos testes (httpx.MockTransport).
+    """
+
+    def __init__(self, cert: Certificado, ambiente: str, *, versao: str, verificar_tls: bool = True,
+                 timeout: float = 60, transport: httpx.BaseTransport | None = None):
+        self.base = base_sefin(ambiente, versao)
+        self.versao = versao
         self._client = httpx.Client(
             verify=cert.ssl_context(verificar_tls),
             timeout=timeout,
             headers={"Accept": "application/json"},
+            transport=transport,
         )
 
     def __enter__(self) -> "SefinClient":
@@ -121,17 +144,34 @@ class SefinClient:
             raise SefinError(_mensagens(data) or [f"HTTP {resp.status_code}"], resp.status_code, data)
         return ungzip_b64(xml_b64)
 
+    def _get_dps(self, id_dps: str) -> tuple[httpx.Response, dict]:
+        """GET /dps/{id}: a Sefin nova aceita só os 42 caracteres, sem o prefixo "DPS" (400/E2400 com ele);
+        a antiga aceita o Id completo. Tenta os 42 e, se vier 400, o Id completo."""
+        curto = id_dps.removeprefix("DPS")
+        resp = self._client.get(f"{self.base}/dps/{curto}")
+        if resp.status_code == 400 and curto != id_dps:
+            resp = self._client.get(f"{self.base}/dps/{id_dps}")
+        return resp, ({} if resp.status_code == 404 else self._json(resp))
+
     def consultar_dps(self, id_dps: str) -> str | None:
         """Chave de acesso da NFS-e gerada a partir da DPS, ou None se não existir."""
-        resp = self._client.get(f"{self.base}/dps/{id_dps}")
+        resp, data = self._get_dps(id_dps)
         if resp.status_code == 404:
             return None
-        data = self._json(resp)
         if resp.status_code >= 400:
             raise SefinError(_mensagens(data) or [f"HTTP {resp.status_code}"], resp.status_code, data)
         return _get(data, "chaveAcesso")
 
-    def testar(self) -> int:
-        """HEAD /dps/{id fictício}: qualquer certificado válido pode consultar (404 = conexão OK)."""
-        fake = "DPS" + "0" * 42
-        return self._client.head(f"{self.base}/dps/{fake}").status_code
+    def testar(self) -> tuple[bool, int]:
+        """GET /dps/{id fictício}: qualquer certificado válido pode consultar.
+
+        Conexão mTLS OK = 200, 404 ou 400 com E2400 (a Sefin aceitou o certificado e só recusou o Id).
+        Devolve (ok, status HTTP).
+        """
+        resp = self._client.get(f"{self.base}/dps/{ID_DPS_TESTE}")
+        if resp.status_code in (200, 404):
+            return True, resp.status_code
+        if resp.status_code == 400:
+            data = self._json(resp)
+            return any(m.startswith("E2400") for m in _mensagens(data)), 400
+        return False, resp.status_code

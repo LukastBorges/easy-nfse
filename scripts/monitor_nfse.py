@@ -28,7 +28,7 @@ from lxml import html
 
 RAIZ = Path(__file__).resolve().parents[1]
 ESTADO = RAIZ / ".github" / "nfse-monitor" / "estado.json"
-XSD_LOCAL = RAIZ / "src" / "easy_nfse" / "xsd"
+XSD_LOCAL = RAIZ / "src" / "easy_nfse" / "xsd" / "1.01"  # o 1.02 ainda não é monitorado (plano do leiaute 1.02, Fase F)
 BASE = "https://www.gov.br/nfse/pt-br"
 
 # fonte -> (url, tipo, o que revisar se mudar)

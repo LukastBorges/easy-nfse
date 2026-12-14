@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import datetime
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 Ambiente = Literal["1", "2"]  # 1 = Produção, 2 = Produção restrita (homologação)
 
@@ -108,9 +108,21 @@ class ComercioExterior(BaseModel):
     mec_af_comex_p: str = "01"  # 01 = nenhum
     mec_af_comex_t: str = "01"
     mov_temp_bens: str = "1"  # 1 = não
-    n_di: str = ""
-    n_re: str = ""
+    n_duimp: str = ""  # leiaute 1.02 (no 1.01, vai como nDI)
+    n_due: str = ""  # leiaute 1.02 (no 1.01, vai como nRE)
     mdic: str = "0"
+
+    @model_validator(mode="before")
+    @classmethod
+    def _nomes_antigos(cls, dados):
+        """Templates salvos até o leiaute 1.01 usam n_di/n_re: lidos como n_duimp/n_due."""
+        if isinstance(dados, dict):
+            dados = dict(dados)
+            for antigo, novo in (("n_di", "n_duimp"), ("n_re", "n_due")):
+                if antigo in dados:
+                    valor = dados.pop(antigo)
+                    dados.setdefault(novo, valor)
+        return dados
 
 
 class Origem(BaseModel):
@@ -198,4 +210,5 @@ class Emissao(BaseModel):
     moeda: str = ""
     competencia: str
     emitida_em: datetime = Field(default_factory=datetime.now)
+    versao_leiaute: str = "1.01"  # leiaute em que a nota foi emitida (linhas antigas: 1.01); define a base dos eventos
     pasta: str = ""

@@ -11,8 +11,8 @@ para o `AGENTS.md`).
 
 | Fase | Situação | PR |
 |---|---|---|
-| A — emitir em 1.02 | pendente | — |
-| G1 — roteiro do dono na restrita | pendente | — |
+| A — emitir em 1.02 | em andamento (branch `feat/leiaute-102-fase-a`) | — |
+| G1 — roteiro do dono na restrita | feito (14/12/2026): exportação 1.02 com IBS/CBS aceita, chave com letras, importação pela chave e teste de conexão OK; operação interna do Simples sem IBS/CBS aceita (E0855 não aplicada); repetir depois da release 4 | — |
 | D — CNPJ alfanumérico | pendente | — |
 | B — IBS/CBS no template | pendente | — |
 | E — DANFSe v2.1 | pendente | — |
@@ -456,7 +456,7 @@ Agentes **não** executam esta seção (usa o certificado real).
 
 | # | Dúvida | Como o código lida | Como resolver |
 |---|---|---|---|
-| 11.1 | E0855 já rejeita DPS sem IBS/CBS (Simples, competência ≥ 10/2026)? | sempre envia `IBSCBS` na 1.02 (R-IBS-1) | G1 passo 3 |
+| 11.1 | E0855 já rejeita DPS sem IBS/CBS (Simples, competência ≥ 10/2026)? | **Não**, na Produção restrita em 14/12/2026 (ME/EPP, operação interna, competência 12/2026): R-IBS-1 mantida (grupo só na exportação até a obrigação) | resolvida no G1; reconferir depois da release 4 |
 | 11.2 | Formato da release 4 (versão 1.03? campos e posição) | Fase C presa a G3 | XSD oficial |
 | 11.3 | A `/v2` consulta e aceita evento de nota emitida na `/SefinNacional` (e vice-versa)? | sempre a base da nota (L3) | teste do dono em Produção (só consulta) |
 | 11.4 | Data de desligamento da base 1.01 (`/SefinNacional`) | emissão já é 1.02 (L2); leitura e eventos de notas 1.01 ficam até o desligamento | Nota Técnica específica |

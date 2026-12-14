@@ -45,6 +45,7 @@ REG_ESP = {"0": "Nenhum", "1": "Ato Cooperado (Cooperativa)", "2": "Estimativa",
 TRIB_ISSQN = {"1": "Operação Tributável", "2": "Imunidade", "3": "Exportação de Serviço", "4": "Não Incidência"}
 RET_ISSQN = {"1": "Não Retido", "2": "Retido pelo Tomador", "3": "Retido pelo Intermediário"}
 EMITENTE = {"1": "Prestador", "2": "Tomador", "3": "Intermediário"}
+FINALIDADE = {"0": "NFS-e regular", "1": "NFS-e de crédito", "2": "NFS-e de débito"}
 SITUACAO = {"100": "NFS-e Gerada", "101": "NFS-e de Substituição Gerada",
             "102": "NFS-e de Decisão Judicial", "103": "NFS-e Avulsa"}
 
@@ -125,6 +126,14 @@ def _municipio(cod: str, nome: str = "") -> str:
 def _endereco(e: _X) -> str:
     partes = [e("xLgr"), e("nro"), e("xCpl"), e("xBairro")]
     return ", ".join(p for p in partes if p) or "-"
+
+
+def _finalidade(d: "_X", n: "_X") -> str:
+    """finNFSe na raiz do infDPS (1.02) ou dentro do IBSCBS (1.01-RTC); nota 1.01 sem o campo: "-"."""
+    fin = d("finNFSe") or d("IBSCBS/finNFSe")
+    if fin:
+        return FINALIDADE.get(fin, fin)
+    return "NFS-e regular" if n.find("IBSCBS") is not None else "-"
 
 
 def _pessoa(p: _X) -> dict:
@@ -292,7 +301,7 @@ def gerar(nfse_xml: bytes) -> bytes:
     pg.linha_celulas([
         ("EMITENTE DA NFS-e", EMITENTE.get(d("tpEmit"), "-"), 1, rot),
         ("SITUAÇÃO DA NFS-e", SITUACAO.get(n("cStat"), _d(n("cStat"))), 1, rot),
-        ("FINALIDADE", "NFS-e regular" if n.find("IBSCBS") is not None else "-", 1, rot),
+        ("FINALIDADE", _finalidade(d, n), 1, rot),
     ], sombra={0})
     # QR Code (x = 17,48 cm; y = 1,67 cm; mín. 1,52 cm)
     qr = QrCodeWidget(CONSULTA_PUBLICA.format(chave=chave))
@@ -343,7 +352,20 @@ def gerar(nfse_xml: bytes) -> bytes:
         pg.linha_celulas([("Endereço", t["end"], 2), ("E-mail", t["email"], 2)])
     else:
         pg.faixa("TOMADOR/ADQUIRENTE DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")
-    pg.faixa("DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")
+    ind_dest = d("indDest") or d("IBSCBS/indDest")  # 1.02 na raiz do infDPS; 1.01-RTC dentro do IBSCBS
+    dest_el = d.sub("dest") if d.find("dest") is not None else d.sub("IBSCBS/dest")
+    if ind_dest == "0":
+        pg.faixa("O DESTINATÁRIO É O PRÓPRIO TOMADOR/ADQUIRENTE DA OPERAÇÃO")
+    elif ind_dest == "1" and dest_el.el is not None:
+        dd = _pessoa(dest_el)
+        pg.titulo_bloco("DESTINATÁRIO DA OPERAÇÃO", [
+            ("CNPJ / CPF / NIF", dd["doc"], 1), ("Telefone", dd["fone"], 1),
+        ])
+        pg.linha_celulas([("Nome / Nome Empresarial", dd["nome"], 2), ("Município / Sigla UF", dd["mun"], 1),
+                          ("Código IBGE / CEP", dd["ibge_cep"], 1)])
+        pg.linha_celulas([("Endereço", dd["end"], 2), ("E-mail", dd["email"], 2)])
+    else:
+        pg.faixa("DESTINATÁRIO DA OPERAÇÃO NÃO IDENTIFICADO NA NFS-e")
     if d.find("interm") is not None:
         i = _pessoa(d.sub("interm"))
         pg.titulo_bloco("INTERMEDIÁRIO DA OPERAÇÃO", [
@@ -443,10 +465,14 @@ def gerar(nfse_xml: bytes) -> bytes:
     if n("xOutInf"):
         info.append(n("xOutInf"))
     ce = s.sub("comExt")
-    if ce.el is not None and ce("vServMoeda"):
+    if ce.el is not None and (ce("vServMoeda") or ce("vFatura")):  # vServMoeda no 1.01; vFatura (opcional) no 1.02
         moeda = dominios.MOEDAS.get(ce("tpMoeda"), (f"moeda {ce('tpMoeda')}",))[0]
-        info.append(f"Comércio exterior: valor do serviço em moeda estrangeira {moeda} "
-                    f"{fmt_money(Decimal(ce('vServMoeda')))[3:]}.")
+        if ce("vServMoeda"):
+            info.append(f"Comércio exterior: valor do serviço em moeda estrangeira {moeda} "
+                        f"{fmt_money(Decimal(ce('vServMoeda')))[3:]}.")
+        else:
+            info.append(f"Comércio exterior: valor da fatura em moeda estrangeira {moeda} "
+                        f"{fmt_money(Decimal(ce('vFatura')))[3:]}.")
     tot = v.sub("trib/totTrib")
     if tot("pTotTribSN"):
         info.append(f"Totais aproximados dos Tributos cfe. Lei nº 12.741/2012: Simples Nacional: {_pct(tot('pTotTribSN'))}")

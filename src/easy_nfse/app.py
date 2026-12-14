@@ -22,11 +22,12 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import ValidationError
 
-from . import atualizacao, danfse, dominios, dps, estatisticas, ibge, importers, ptax, storage
+from . import atualizacao, danfse, dominios, dps, estatisticas, ibge, importers, ptax, sefin, storage
 from .certificado import Certificado, CertificadoError
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
 from .sefin import CONSULTA_PUBLICA, SefinClient, SefinError
 from .util import digits, fmt_doc, fmt_money, parse_money, split_municipio_uf, strip_accents
+from .util import doc as doc_norm
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -153,7 +154,7 @@ def certificado_do_prestador(certs: list[dict], p: Prestador) -> dict | None:
         escolhido = next((c for c in certs if c["id"] == p.certificado_id), None)
         if escolhido:
             return escolhido
-    doc = digits(p.documento)
+    doc = doc_norm(p.documento)
     candidatos = [c for c in certs if c["ok"] and doc and c["documento"] == doc]
     return max(candidatos, key=lambda c: (not c["vencido"], c["validade"]), default=None)
 
@@ -169,18 +170,28 @@ def problema_certificado(certs: list[dict], p: Prestador, cert: dict | None) -> 
         return cert["erro"]
     if cert["vencido"]:
         return f"O certificado de {cert['titular']} está vencido."
-    if cert["documento"] and digits(p.documento) != cert["documento"]:
+    if cert["documento"] and doc_norm(p.documento) != cert["documento"]:
         return (f"O certificado é de {fmt_doc(cert['documento'])}, mas o prestador é "
                 f"{fmt_doc(p.documento)}. A Sefin exige o certificado do emitente (E0718).")
     return ""
 
 
-def erros_template(t: Template) -> list[str]:
+LEIAUTE_EMERGENCIA = "EASY_NFSE_LEIAUTE_PRODUCAO"  # "1.01" = modo de emergência (sai no 1º PR depois de 01/01/2027)
+
+
+def versao_emissao(cfg: Config) -> str:
+    """Leiaute de emissão: sempre 1.02; 1.01 só no modo de emergência em Produção (docs/leiaute-102/plano.md, L2)."""
+    if cfg.ambiente == "1" and os.environ.get(LEIAUTE_EMERGENCIA, "").strip() == "1.01":
+        return "1.01"
+    return "1.02"
+
+
+def erros_template(t: Template, versao: str) -> list[str]:
     """Pendências que impedem emitir: cadastros ausentes e as regras da DPS (`dps.validar_template`)."""
     if not t.prestador.id:
         return ["Escolha o prestador (emitente) do template."]
     erros = [] if not t.tomador_id or t.tomador else ["O tomador do template não existe mais: escolha outro."]
-    return erros + dps.validar_template(t)
+    return erros + dps.validar_template(t, versao)
 
 
 def rotulo_prestador(p: Prestador) -> str:
@@ -229,8 +240,12 @@ def hx_redirect(url: str) -> Response:
     return Response(status_code=204, headers={"HX-Redirect": url})
 
 
+# Bases onde procurar uma nota pela chave: a chave não diz o ambiente nem a versão do leiaute (L3, L4)
+BASES_CONSULTA = (("1", "1.02"), ("1", "1.01"), ("2", "1.02"))
+
+
 def baixar_xml(cfg: Config):
-    """Função que baixa o XML de uma NFS-e pela chave (produção; se falhar, produção restrita).
+    """Função que baixa o XML de uma NFS-e pela chave (Produção nas duas bases; se falhar, Produção restrita).
 
     Tenta cada certificado, primeiro os do emitente (o CNPJ/CPF dele faz parte da chave).
     """
@@ -241,9 +256,10 @@ def baixar_xml(cfg: Config):
     def baixar(chave: str) -> bytes:
         ultimo: Exception | None = None
         for c in sorted(certs, key=lambda c: not (c["documento"] and c["documento"] in chave)):
-            for amb in ("1", "2"):
+            for amb, versao in BASES_CONSULTA:
                 try:
-                    with SefinClient(abrir_certificado(cfg, c["id"]), amb, cfg.verificar_tls, timeout=30) as cli:
+                    with SefinClient(abrir_certificado(cfg, c["id"]), amb, versao=versao,
+                                     verificar_tls=cfg.verificar_tls, timeout=30) as cli:
                         return cli.consultar_nfse(chave)
                 except (SefinError, CertificadoError, httpx.HTTPError) as exc:
                     ultimo = exc
@@ -253,7 +269,7 @@ def baixar_xml(cfg: Config):
 
 
 def proximo_numero(cfg: Config, t: Template) -> int:
-    return cfg.numeracao.get(Config.chave_numeracao(cfg.ambiente, digits(t.prestador.documento), cfg.serie), 0) + 1
+    return cfg.numeracao.get(Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie), 0) + 1
 
 
 def get_template_or_404(template_id: str) -> Template:
@@ -387,7 +403,8 @@ def _form_template(request: Request, t: Template, status_code: int = 200, **ctx)
 @app.get("/templates/{template_id}/editar", response_class=HTMLResponse)
 def editar(request: Request, template_id: str, importado: int = 0):
     t = get_template_or_404(template_id)
-    return _form_template(request, t, importado=bool(importado), erros=erros_template(t))
+    return _form_template(request, t, importado=bool(importado),
+                          erros=erros_template(t, versao_emissao(storage.load_config())))
 
 
 @app.post("/templates/{template_id}")
@@ -430,7 +447,7 @@ async def salvar(request: Request, template_id: str):
     t.avisos = []
     storage.save_template(t)
 
-    erros = erros_template(t)
+    erros = erros_template(t, versao_emissao(storage.load_config()))
     if erros:
         return _form_template(request, t, erros=erros, salvo=True)
     return RedirectResponse(f"/templates/{t.id}", status_code=303)
@@ -459,7 +476,7 @@ def duplicar(template_id: str):
 
 def _normalizar_prestador(p: Prestador) -> None:
     p.cod_municipio, p.municipio = _resolver_municipio(p.cod_municipio, p.municipio)
-    p.documento, p.fone = digits(p.documento), digits(p.fone)
+    p.documento, p.fone = doc_norm(p.documento), digits(p.fone)
 
 
 def _normalizar_tomador(to: Tomador) -> None:
@@ -471,7 +488,7 @@ def _normalizar_tomador(to: Tomador) -> None:
     else:
         e.pais = e.cod_postal = e.cidade = e.estado_prov = ""
         to.c_nao_nif = ""
-        to.documento = digits(to.documento)
+        to.documento = doc_norm(to.documento)
         if e.preenchido() or e.municipio:
             e.cod_municipio, e.municipio = _resolver_municipio(e.cod_municipio, e.municipio)
     to.fone, e.cep = digits(to.fone), digits(e.cep)
@@ -620,7 +637,7 @@ async def _salvar_cadastro(request: Request, cad: dict, atual) -> Response:
     if papel == "prestador":
         cert_id = dados.get("certificado_id", "")
         base["certificado_id"] = cert_id if cert_id in {c.id for c in storage.load_config().certificados} else ""
-        if atual and digits(atual.documento):  # numeração e certificado dependem do documento: não muda
+        if atual and doc_norm(atual.documento):  # numeração e certificado dependem do documento: não muda
             base.update(tipo_doc=atual.tipo_doc, documento=atual.documento)
     try:
         c = cad["modelo"].model_validate(base)
@@ -652,7 +669,8 @@ async def _salvar_cadastro(request: Request, cad: dict, atual) -> Response:
         return Response(status_code=204, headers={"HX-Trigger": json.dumps(evento)})
     pendencias = cad["validar"](c)
     # a mudança vale para todos os templates do cadastro: mostra os que ficaram com pendência
-    afetados = [t.nome for t in _usos(cad, storage.list_templates()).get(c.id, []) if erros_template(t)]
+    versao = versao_emissao(storage.load_config())
+    afetados = [t.nome for t in _usos(cad, storage.list_templates()).get(c.id, []) if erros_template(t, versao)]
     if pendencias or afetados:
         return _form_cadastro(request, cad, c, False, voltar, pendencias=pendencias, afetados=afetados, salvo=True)
     return RedirectResponse(voltar or f"/cadastros/{cad['tipo']}?ok=" + quote(f"{cad['rotulo'](c)} salvo."),
@@ -704,8 +722,9 @@ def pagina_emissao(request: Request, template_id: str, prestador_id: str | None 
     certs = info_certificados(cfg)
     cert = certificado_do_prestador(certs, t.prestador)
     q = request.query_params  # valores já digitados, quando a página é recarregada pela troca de cadastro
+    versao = versao_emissao(cfg)
     return render(request, "emitir.html", cfg=cfg, t=t, original=original, n_dps=proximo_numero(cfg, t),
-                  hoje=date.today(), erros=erros_template(t), cert=cert,
+                  hoje=date.today(), erros=erros_template(t, versao), cert=cert, versao=versao,
                   problema_cert=problema_certificado(certs, t.prestador, cert),
                   prestadores=storage.list_prestadores(), tomadores=storage.list_tomadores(),
                   digitado={k: q.get(k, "") for k in ("competencia", "valor", "valor_moeda", "descricao")},
@@ -714,7 +733,8 @@ def pagina_emissao(request: Request, template_id: str, prestador_id: str | None 
 
 def _dados_emissao(cfg: Config, t: Template, competencia: str, valor: str, descricao: str,
                    n_dps: int | None = None, valor_moeda: str = "") -> dps.DadosEmissao:
-    if pendencias := erros_template(t):
+    versao = versao_emissao(cfg)
+    if pendencias := erros_template(t, versao):
         raise dps.DPSError(pendencias)
     erros = []
     try:
@@ -728,7 +748,7 @@ def _dados_emissao(cfg: Config, t: Template, competencia: str, valor: str, descr
     if erros:
         raise dps.DPSError(erros)
     return dps.DadosEmissao(competencia=comp, valor=v, descricao=descricao, serie=cfg.serie,
-                            n_dps=n_dps or proximo_numero(cfg, t), ambiente=cfg.ambiente,
+                            n_dps=n_dps or proximo_numero(cfg, t), ambiente=cfg.ambiente, versao=versao,
                             valor_moeda=parse_money(valor_moeda) if t.exige_com_ext else None)
 
 
@@ -751,16 +771,41 @@ def revisar(request: Request, template_id: str, competencia: str = Form(""), val
                   cert=cert, pode_emitir=not alertas)
 
 
+def _dps_em_outra_versao(cfg: Config, cert, ident: str, versao: str) -> str | None:
+    """L7(b): se a última emissão desta numeração (ambiente, emitente, série) foi em outro leiaute, a DPS pode já
+    existir na base daquele leiaute (timeout + troca de versão). Devolve a chave da nota existente, se houver.
+
+    A numeração é única para as duas versões e não há fonte sobre E0014 entre endpoints: na dúvida, consulta.
+    """
+    prefixo = ident[:25]  # "DPS" + cMun + tpInsc + inscrição
+    ultima = next((e for e in storage.list_emissoes()
+                   if e.ambiente == cfg.ambiente and e.id_dps[:25] == prefixo and int(e.serie) == int(cfg.serie)), None)
+    if not ultima or ultima.versao_leiaute == versao:
+        return None
+    if sefin.base_sefin(cfg.ambiente, ultima.versao_leiaute) == sefin.base_sefin(cfg.ambiente, versao):
+        return None  # mesma base: o E0014 da própria emissão cobre
+    try:
+        with SefinClient(cert, cfg.ambiente, versao=ultima.versao_leiaute, verificar_tls=cfg.verificar_tls,
+                         timeout=30) as cli:
+            return cli.consultar_dps(ident)
+    except (SefinError, httpx.HTTPError):
+        return None  # sem resposta: segue para a emissão normal (o E0014 continua valendo na base atual)
+
+
 @app.post("/templates/{template_id}/emitir", response_class=HTMLResponse)
 def emitir(request: Request, template_id: str, competencia: str = Form(""), valor: str = Form(""),
            descricao: str = Form(""), n_dps: int = Form(...), ambiente: str = Form(...),
-           valor_moeda: str = Form(""), prestador_id: str | None = Form(None), tomador_id: str | None = Form(None)):
+           versao: str = Form(""), valor_moeda: str = Form(""), prestador_id: str | None = Form(None),
+           tomador_id: str | None = Form(None)):
     cfg = storage.load_config()
     original = get_template_or_404(template_id)
     t = _para_emissao(original, prestador_id, tomador_id)
     if ambiente != cfg.ambiente:
         return render(request, "partials/erro.html",
                       mensagens=["O ambiente mudou desde a revisão. Revise a emissão novamente."])
+    if versao != versao_emissao(cfg):  # L7(a): a mesma DPS não pode ir a um endpoint diferente do revisado
+        return render(request, "partials/erro.html",
+                      mensagens=["O leiaute mudou desde a revisão. Revise a emissão novamente."])
     try:
         certs = info_certificados(cfg)
         info = certificado_do_prestador(certs, t.prestador)
@@ -770,14 +815,21 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
         d = _dados_emissao(cfg, t, competencia, valor, descricao, n_dps=n_dps, valor_moeda=valor_moeda)
         root, ident = dps.montar(t, d)
         assinado = cert.assinar(root, ident)
-        dps.validar_xsd(assinado)
+        dps.validar_xsd(assinado, d.versao)
         xml = dps.serializar(assinado)
     except (dps.DPSError, CertificadoError) as exc:
         return render(request, "partials/erro.html", t=t, mensagens=getattr(exc, "erros", [str(exc)]))
 
-    chave_num = Config.chave_numeracao(cfg.ambiente, digits(t.prestador.documento), cfg.serie)
+    chave_num = Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie)
     try:
-        with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, cfg.verificar_tls) as cli:
+        with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, versao=d.versao,
+                                                  verificar_tls=cfg.verificar_tls) as cli:
+            if existente := _dps_em_outra_versao(cfg, cert, ident, d.versao):  # L7(b)
+                cfg.numeracao[chave_num] = max(cfg.numeracao.get(chave_num, 0), n_dps)
+                storage.save_config(cfg)
+                return render(request, "partials/duplicada.html", t=t, n_dps=n_dps, chave=existente, mensagens=[
+                    "Esta DPS já gerou uma nota no leiaute anterior. A numeração avançou; revise e emita de novo "
+                    "se ainda precisar de uma nota nova."])
             try:
                 res = cli.emitir(xml)
             except SefinError as exc:
@@ -793,7 +845,8 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
                                   mensagens=exc.mensagens)
                 raise
     except SefinError as exc:
-        return render(request, "partials/erro.html", t=t, titulo="A Sefin rejeitou a DPS", mensagens=exc.mensagens)
+        return render(request, "partials/erro.html", t=t, titulo="A Sefin rejeitou a DPS",
+                      mensagens=dps.explicar_rejeicao(exc.codigos, cfg.ambiente, d.versao) + exc.mensagens)
     except httpx.TimeoutException:
         return render(request, "partials/erro.html", t=t, titulo="Sem resposta da Sefin", mensagens=[
             "A requisição expirou e não sabemos se a nota foi gerada.",
@@ -819,7 +872,7 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
                 tomador=t.tomador.nome if t.tomador else "", valor=str(d.valor),
                 valor_moeda=str(d.valor_moeda) if d.valor_moeda else "",
                 moeda=dominios.MOEDAS.get(t.com_ext.tp_moeda, (t.com_ext.tp_moeda,))[0] if d.valor_moeda else "",
-                competencia=d.competencia.isoformat()),
+                competencia=d.competencia.isoformat(), versao_leiaute=d.versao),
         xml, res.nfse_xml, res.resposta,
     )
     if res.nfse_xml:
@@ -863,13 +916,13 @@ def _data(texto: str) -> date | None:
 
 def _proxima_dps(cfg: Config, emissoes: list[Emissao]) -> dict | None:
     """Próximo nº da DPS do prestador da última nota no ambiente atual (ou do primeiro cadastrado)."""
-    prestadores = {p.id: p for p in storage.list_prestadores() if digits(p.documento)}
+    prestadores = {p.id: p for p in storage.list_prestadores() if doc_norm(p.documento)}
     if not prestadores:
         return None
     ultima = next((e.prestador_id for e in emissoes if e.ambiente == cfg.ambiente and e.prestador_id in prestadores),
                   None)
     p = prestadores[ultima] if ultima else next(iter(prestadores.values()))
-    return {"prestador": p, "outros": len(prestadores) - 1, **_numeracao(cfg, digits(p.documento))}
+    return {"prestador": p, "outros": len(prestadores) - 1, **_numeracao(cfg, doc_norm(p.documento))}
 
 
 def _historico(request: Request, periodo: str = "ano", de: str = "", ate: str = "", **ctx: Any) -> HTMLResponse:
@@ -957,7 +1010,7 @@ def _pagina_config(request: Request, cfg: Config | None = None, **ctx):
     docs_cert = {c["documento"] for c in certs if c["documento"]}
     sem_cert = []
     for p in prestadores:
-        d = digits(p.documento)
+        d = doc_norm(p.documento)
         if d and d not in docs_cert and d not in {n["doc"] for n in sem_cert}:
             sem_cert.append({**_numeracao(cfg, d), "nome": p.nome})
     chaves = {c["numeracao"]["chave"] for c in linhas if c["numeracao"]} | {n["chave"] for n in sem_cert}
@@ -1026,7 +1079,7 @@ def excluir_certificado(request: Request, cert_id: str):
 @app.post("/configuracoes/numeracao", response_class=HTMLResponse)
 def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = Form(...)):
     cfg = storage.load_config()
-    if not re.fullmatch(r"[12]\|\d{11,14}\|\d{1,5}", chave) or ultimo < 0:
+    if not re.fullmatch(r"[12]\|[0-9A-Z]{11,14}\|\d{1,5}", chave) or ultimo < 0:
         return _pagina_config(request, cfg, erro="Numeração inválida.")
     cfg.numeracao[chave] = ultimo
     storage.save_config(cfg)
@@ -1037,11 +1090,12 @@ def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = For
 def testar_conexao(request: Request, cert_id: str):
     cfg = storage.load_config()
     try:
-        with SefinClient(abrir_certificado(cfg, cert_id), cfg.ambiente, cfg.verificar_tls, timeout=20) as cli:
-            status = cli.testar()
+        with SefinClient(abrir_certificado(cfg, cert_id), cfg.ambiente, versao=versao_emissao(cfg),
+                         verificar_tls=cfg.verificar_tls, timeout=20) as cli:
+            ok, status = cli.testar()
     except (CertificadoError, httpx.HTTPError) as exc:
         return render(request, "partials/teste.html", ok=False, msg=f"{type(exc).__name__}: {exc}")
-    if status in (200, 404):
+    if ok:
         return render(request, "partials/teste.html", ok=True, msg=f"Conexão mTLS OK (HTTP {status}).")
     return render(request, "partials/teste.html", ok=False,
                   msg=f"A Sefin respondeu HTTP {status}. Verifique se o certificado é ICP-Brasil válido.")

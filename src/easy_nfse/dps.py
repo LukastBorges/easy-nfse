@@ -1,4 +1,8 @@
-"""Montagem e validação da DPS (Declaração de Prestação de Serviço), leiaute v1.01."""
+"""Montagem e validação da DPS (Declaração de Prestação de Serviço), leiautes 1.01 e 1.02.
+
+A emissão é no 1.02 (NT 009); o 1.01 é só o modo de emergência em Produção, até 01/01/2027
+(docs/leiaute-102/plano.md, L2).
+"""
 
 from __future__ import annotations
 
@@ -12,11 +16,12 @@ from zoneinfo import ZoneInfo
 from lxml import etree
 
 from . import __version__
+from . import dominios
 from .models import Prestador, Template, Tomador
-from .util import cnpj_valido, cpf_valido, digits, xml_text
+from .util import cnpj_valido, cpf_valido, digits, doc, xml_text
 
 NS = "http://www.sped.fazenda.gov.br/nfse"
-VERSAO = "1.01"
+VERSOES = ("1.01", "1.02")
 XSD_DIR = Path(__file__).parent / "xsd"
 TZ = ZoneInfo("America/Sao_Paulo")
 
@@ -35,6 +40,7 @@ class DadosEmissao:
     serie: str
     n_dps: int
     ambiente: str
+    versao: str  # leiaute da DPS: "1.02" (ou "1.01" no modo de emergência)
     valor_moeda: Decimal | None = None  # valor na moeda estrangeira (exportação)
     dh_emi: datetime | None = None
 
@@ -42,16 +48,16 @@ class DadosEmissao:
 def id_dps(t: Template, serie: str, n_dps: int) -> str:
     p = t.prestador
     tipo = "2" if p.tipo_doc == "CNPJ" else "1"
-    return f"DPS{p.cod_municipio}{tipo}{digits(p.documento).zfill(14)}{int(serie):05d}{n_dps:015d}"
+    return f"DPS{p.cod_municipio}{tipo}{doc(p.documento).zfill(14)}{int(serie):05d}{n_dps:015d}"
 
 
 def validar_prestador(p: Prestador) -> list[str]:
     """Regras do cadastro do prestador (valem para qualquer template que o use)."""
     erros: list[str] = []
-    doc = digits(p.documento)
-    if p.tipo_doc == "CNPJ" and not cnpj_valido(doc):
+    d = doc(p.documento)
+    if p.tipo_doc == "CNPJ" and not cnpj_valido(d):
         erros.append("CNPJ do prestador inválido.")
-    if p.tipo_doc == "CPF" and not cpf_valido(doc):
+    if p.tipo_doc == "CPF" and not cpf_valido(d):
         erros.append("CPF do prestador inválido.")
     if len(digits(p.cod_municipio)) != 7:
         erros.append("Código IBGE do município do prestador (emissor) não informado.")
@@ -63,7 +69,7 @@ def validar_prestador(p: Prestador) -> list[str]:
 def validar_tomador(to: Tomador) -> list[str]:
     """Regras do cadastro do tomador (valem para qualquer template que o use)."""
     erros: list[str] = []
-    dt = digits(to.documento)
+    dt = doc(to.documento)
     if to.tipo_doc == "CNPJ" and not cnpj_valido(dt):
         erros.append("CNPJ do tomador inválido.")
     if to.tipo_doc == "CPF" and not cpf_valido(dt):
@@ -73,6 +79,8 @@ def validar_tomador(to: Tomador) -> list[str]:
     if not to.nome.strip():
         erros.append("Nome do tomador é obrigatório.")
     e = to.endereco
+    if e.exterior and e.pais not in dominios.paises():
+        erros.append("País do endereço do tomador inválido: escolha o país na lista (E0246).")
     if to.tipo_doc == "NIF":
         if not e.exterior:
             erros.append("Tomador do exterior: informe o país do endereço (diferente de Brasil).")
@@ -85,10 +93,15 @@ def validar_tomador(to: Tomador) -> list[str]:
     return erros
 
 
-def validar_template(t: Template) -> list[str]:
-    """Regras que conseguimos checar antes de enviar (evita rejeições óbvias)."""
+def validar_template(t: Template, versao: str) -> list[str]:
+    """Regras que conseguimos checar antes de enviar (evita rejeições óbvias).
+
+    `versao` é o leiaute da emissão: as regras novas do 1.02 só valem nele (o 1.01 é só o modo de emergência).
+    """
     p, s, tr = t.prestador, t.servico, t.tributacao
     erros = validar_prestador(p)
+    if versao == "1.02" and p.op_simp_nac == "2" and s.c_trib_mun:
+        erros.append("MEI não informa o código de tributação municipal: deixe o campo vazio no template (E0313).")
     if p.op_simp_nac == "3" and not tr.p_tot_trib_sn:
         erros.append("ME/EPP: informe o percentual aproximado de tributos do Simples Nacional.")
     if len(digits(s.c_trib_nac)) != 6:
@@ -123,8 +136,28 @@ def validar_template(t: Template) -> list[str]:
         c = t.com_ext
         if len(digits(c.tp_moeda)) != 3:
             erros.append("Comércio exterior: informe a moeda (código BACEN de 3 dígitos).")
-        if c.mov_temp_bens == "2" and not c.n_di:
-            erros.append("Comércio exterior: informe o número da DI (E0352).")
+        if versao == "1.01":
+            if c.mov_temp_bens == "2" and not c.n_duimp:
+                erros.append("Comércio exterior: informe o número da DI (E0352).")
+        else:
+            erros += _regras_com_ext_102(c)
+    return erros
+
+
+def _regras_com_ext_102(c) -> list[str]:
+    """Movimentação temporária de bens × DUIMP/DU-E no leiaute 1.02 (E0352, E0354, E0356; tamanhos do XSD)."""
+    erros = []
+    duimp, due = xml_text(c.n_duimp), xml_text(c.n_due)
+    if duimp and len(duimp) != 15:
+        erros.append("Comércio exterior: o número da DUIMP tem 15 caracteres.")
+    if due and len(due) != 14:
+        erros.append("Comércio exterior: o número da DU-E tem 14 caracteres.")
+    if c.mov_temp_bens == "1" and (duimp or due):
+        erros.append("Comércio exterior: sem movimentação temporária de bens, não informe DUIMP nem DU-E (E0354).")
+    if c.mov_temp_bens == "2" and not duimp:
+        erros.append("Comércio exterior: informe o número da DUIMP (E0352).")
+    if c.mov_temp_bens == "3" and not due:
+        erros.append("Comércio exterior: informe o número da DU-E (E0356).")
     return erros
 
 
@@ -144,9 +177,19 @@ def _dec(value: str | Decimal) -> str:
     return f"{Decimal(str(value).replace(',', '.')):.2f}"
 
 
+# IBS/CBS da exportação de serviço (docs/leiaute-102/plano.md, R-IBS-2): CST 410 (imunidade e não incidência) e
+# cClassTrib 410004 (exportações de bens e serviços). Sem cIndOp (E0859) e sem gIBSCBS (E0961). A escolha entre
+# 410004 e 410027 fica com o dono e o contador (Fase B do plano); até lá, o padrão.
+IBSCBS_EXPORTACAO = ("410", "410004")
+INICIO_IBSCBS = date(2026, 1, 1)  # E0850: só a partir desta competência
+
+
 def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
-    """Monta o XML (sem assinatura). Retorna (raiz <DPS>, Id do infDPS)."""
-    erros = validar_template(t)
+    """Monta o XML (sem assinatura) no leiaute `d.versao`. Retorna (raiz <DPS>, Id do infDPS)."""
+    if d.versao not in VERSOES:
+        raise ValueError(f"leiaute {d.versao!r} desconhecido")
+    v102 = d.versao == "1.02"
+    erros = validar_template(t, d.versao)
     if d.valor <= 0:
         erros.append("O valor do serviço deve ser maior que zero.")
     dh_emi = d.dh_emi or (datetime.now(TZ) - timedelta(minutes=1))  # margem p/ relógio (E0008)
@@ -162,7 +205,7 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     p, s, tr = t.prestador, t.servico, t.tributacao
     ident = id_dps(t, d.serie, d.n_dps)
 
-    root = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao=VERSAO)
+    root = etree.Element(f"{{{NS}}}DPS", nsmap={None: NS}, versao=d.versao)
     inf = _sub(root, "infDPS")
     inf.set("Id", ident)
     _sub(inf, "tpAmb", d.ambiente)
@@ -172,10 +215,12 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     _sub(inf, "nDPS", str(d.n_dps))
     _sub(inf, "dCompet", d.competencia.isoformat())
     _sub(inf, "tpEmit", "1")
+    if v102:
+        _sub(inf, "finNFSe", "0")  # NFS-e regular (o XSD 1.02 só aceita 0)
     _sub(inf, "cLocEmi", p.cod_municipio)
 
     prest = _sub(inf, "prest")
-    _sub(prest, p.tipo_doc, digits(p.documento))
+    _sub(prest, p.tipo_doc, doc(p.documento))
     _opt(prest, "IM", xml_text(p.im))
     _opt(prest, "fone", digits(p.fone))
     _opt(prest, "email", xml_text(p.email))
@@ -194,7 +239,7 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
             else:
                 _sub(toma, "cNaoNIF", to.c_nao_nif)
         else:
-            _sub(toma, to.tipo_doc, digits(to.documento))
+            _sub(toma, to.tipo_doc, doc(to.documento))
         _opt(toma, "IM", xml_text(to.im))
         _sub(toma, "xNome", xml_text(to.nome))
         e = to.endereco
@@ -217,6 +262,8 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
             _sub(end, "xBairro", xml_text(e.bairro) or "-")
         _opt(toma, "fone", digits(to.fone))
         _opt(toma, "email", xml_text(to.email))
+    if v102:
+        _sub(inf, "indDest", "0")  # o destinatário é o próprio tomador; o app não envia `dest` (E0908)
 
     serv = _sub(inf, "serv")
     loc = _sub(serv, "locPrest")
@@ -227,20 +274,30 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     cserv = _sub(serv, "cServ")
     _sub(cserv, "cTribNac", digits(s.c_trib_nac))
     _opt(cserv, "cTribMun", digits(s.c_trib_mun))
-    _sub(cserv, "xDescServ", xml_text(d.descricao, multiline=True)[:2000])
-    _opt(cserv, "cNBS", digits(s.c_nbs))
+    descricao = xml_text(d.descricao, multiline=True)[:2000]
+    if v102:  # no 1.02 a descrição vem depois do NBS
+        _opt(cserv, "cNBS", digits(s.c_nbs))
+        _sub(cserv, "xDescServ", descricao)
+    else:
+        _sub(cserv, "xDescServ", descricao)
+        _opt(cserv, "cNBS", digits(s.c_nbs))
     if t.exige_com_ext:
         c = t.com_ext
         com = _sub(serv, "comExt")
         _sub(com, "mdPrestacao", c.md_prestacao)
         _sub(com, "vincPrest", c.vinc_prest)
         _sub(com, "tpMoeda", digits(c.tp_moeda))
-        _sub(com, "vServMoeda", _dec(d.valor_moeda))
+        if not v102:  # o 1.02 não tem vServMoeda: o valor em moeda fica só no histórico do app (R-DPS-5)
+            _sub(com, "vServMoeda", _dec(d.valor_moeda))
         _sub(com, "mecAFComexP", c.mec_af_comex_p)
         _sub(com, "mecAFComexT", c.mec_af_comex_t)
         _sub(com, "movTempBens", c.mov_temp_bens)
-        _opt(com, "nDI", xml_text(c.n_di)[:12])
-        _opt(com, "nRE", xml_text(c.n_re)[:12])
+        if v102:
+            _opt(com, "nDUIMP", xml_text(c.n_duimp))
+            _opt(com, "nDUE", xml_text(c.n_due))
+        else:
+            _opt(com, "nDI", xml_text(c.n_duimp)[:12])
+            _opt(com, "nRE", xml_text(c.n_due)[:12])
         _sub(com, "mdic", c.mdic)
 
     valores = _sub(inf, "valores")
@@ -263,21 +320,80 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     else:
         _sub(tot, "indTotTrib", "0")
 
-    validar_xsd(root)
+    if v102 and tr.trib_issqn == "3" and d.competencia >= INICIO_IBSCBS:
+        ibs = _sub(inf, "IBSCBS")
+        trib_ibs = _sub(_sub(ibs, "valores"), "trib")
+        _sub(trib_ibs, "CST", IBSCBS_EXPORTACAO[0])
+        _sub(trib_ibs, "cClassTrib", IBSCBS_EXPORTACAO[1])
+
+    validar_xsd(root, d.versao)
     return root, ident
 
 
-@lru_cache(maxsize=1)
-def _schema() -> etree.XMLSchema:
+@lru_cache(maxsize=None)
+def _schema(versao: str, nome: str) -> etree.XMLSchema:
+    """Esquema oficial `xsd/<versao>/<nome>_v<versao>.xsd` (cada versão do leiaute tem a sua pasta)."""
     parser = etree.XMLParser(no_network=True, load_dtd=False, resolve_entities=False)
-    return etree.XMLSchema(etree.parse(str(XSD_DIR / "DPS_v1.01.xsd"), parser))
+    return etree.XMLSchema(etree.parse(str(XSD_DIR / versao / f"{nome}_v{versao}.xsd"), parser))
 
 
-def validar_xsd(root: etree._Element) -> None:
-    schema = _schema()
+def validar_xsd(root: etree._Element, versao: str, nome: str = "DPS") -> None:
+    schema = _schema(versao, nome)
     if not schema.validate(root):
         raise DPSError([f"XSD: {e.message}" for e in schema.error_log])
 
 
 def serializar(root: etree._Element) -> bytes:
     return etree.tostring(root, xml_declaration=True, encoding="UTF-8")
+
+
+# Rejeições da Sefin que pedem explicação além do texto dela (docs/leiaute-102/plano.md, seção 3.7). O texto original
+# da Sefin continua sendo mostrado depois destas dicas.
+_DICAS = {
+    "E0855": "A Sefin exige as informações de IBS/CBS para esta competência. Confira a tributação do template (E0855).",
+    "E0850": "IBS/CBS só pode ser informado para competência a partir de 01/2026 (E0850). É um defeito do app: "
+             "reporte o problema.",
+    "E0313": "MEI não informa código de tributação municipal. Deixe o campo vazio no template (E0313).",
+    "E0335": "A moeda não é aceita pelo Banco Central para esta competência (E0335).",
+    "E0242": "Tomador no exterior precisa do endereço no exterior (E0242).",
+    "E0246": "País do tomador inválido (E0246). Escolha o país na lista.",
+    "E0653": "O CEP do tomador não existe ou não é do município informado. Corrija o endereço do tomador (E0653).",
+    "E1000": "A calculadora de IBS/CBS da Sefin recusou a nota (E1000).",
+}
+_DICAS_GRUPOS = (
+    (("E0859", "E0860", "E0901"), "O código indicador da operação (cIndOp) não combina com a classificação tributária "
+                                  "do IBS/CBS ({c})."),
+    (("E0958", "E0959", "E0961", "E0964", "E0965", "E0971", "E0972"),
+     "A classificação tributária do IBS/CBS foi recusada ({c}). Confira CST e cClassTrib."),
+    (("E0239", "E0243"), "Com IBS/CBS tributado no endereço do tomador, informe um tomador com CPF/CNPJ e endereço no "
+                         "Brasil ({c})."),
+    (("E0244", "E0245"), "O município do tomador não confere com o cadastro dele na Receita (CNPJ/CPF). Corrija o "
+                         "endereço do tomador ({c})."),
+    (("E0241", "E0237"), "Com retenção do ISSQN ou incidência no tomador, informe um tomador com CPF/CNPJ e endereço "
+                         "no Brasil ({c})."),
+    (("E0352", "E0354", "E0356"), "Número de DUIMP/DU-E incompatível com a movimentação temporária de bens ({c}). "
+                                  "Confira o comércio exterior do template."),
+    (("E0908", "E0910", "E0923"), "Destinatário da operação inconsistente ({c}). É um defeito do app: reporte o "
+                                  "problema."),
+    (("E0001", "E1260"), "A Sefin deixou de aceitar o leiaute 1.01. Remova a variável EASY_NFSE_LEIAUTE_PRODUCAO "
+                         "para voltar ao 1.02 ({c})."),
+)
+
+
+def explicar_rejeicao(codigos: set[str], ambiente: str, versao: str) -> list[str]:
+    """Dicas do que fazer para os códigos de rejeição conhecidos, na ordem da tabela."""
+    dicas = []
+    if "E1235" in codigos:
+        if ambiente == "2":
+            dicas.append("A Sefin recusou o leiaute. A Produção restrita só aceita o leiaute 1.02 (E1235).")
+        elif versao == "1.01":
+            dicas.append("A Sefin recusou o leiaute 1.01. Se ela deixou de aceitá-lo, remova a variável "
+                         "EASY_NFSE_LEIAUTE_PRODUCAO para voltar ao 1.02; senão, reporte o problema (E1235).")
+        else:
+            dicas.append("O documento saiu fora do esquema da Sefin. É um defeito do app: reporte o problema (E1235).")
+    dicas += [texto for cod, texto in _DICAS.items() if cod in codigos]
+    for grupo, texto in _DICAS_GRUPOS:
+        achados = [c for c in grupo if c in codigos]
+        if achados:
+            dicas.append(texto.format(c=", ".join(achados)))
+    return dicas

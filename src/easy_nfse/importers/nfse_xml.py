@@ -109,11 +109,12 @@ def parse(data: bytes, arquivo: str = "") -> dict:
             mec_af_comex_p=_txt(ce, "mecAFComexP") or "01",
             mec_af_comex_t=_txt(ce, "mecAFComexT") or "01",
             mov_temp_bens=_txt(ce, "movTempBens") or "1",
-            n_di=_txt(ce, "nDI"),
-            n_re=_txt(ce, "nRE"),
+            n_duimp=_txt(ce, "nDUIMP") or _txt(ce, "nDI"),  # 1.02 ou 1.01
+            n_due=_txt(ce, "nDUE") or _txt(ce, "nRE"),
             mdic=_txt(ce, "mdic") or "0",
         )
-    valor_moeda = parse_money(_txt(ce, "vServMoeda")) if ce is not None else None
+    # 1.01: vServMoeda; 1.02 não tem esse campo, só o opcional vFatura (valor da fatura na moeda de tpMoeda)
+    valor_moeda = parse_money(_txt(ce, "vServMoeda") or _txt(ce, "vFatura")) if ce is not None else None
 
     tm = _find(inf, "valores/trib/tribMun")
     tr = Tributacao(
@@ -133,6 +134,9 @@ def parse(data: bytes, arquivo: str = "") -> dict:
         avisos.append("A nota original tem tributação federal/deduções; esses grupos não são copiados.")
     if _find(inf, "IBSCBS") is not None:
         avisos.append("A nota original tem grupo IBS/CBS; ele não é copiado (opcional em 2026).")
+    if _txt(inf, "indDest") == "1" or _txt(inf, "IBSCBS/indDest") == "1":  # 1.02 na raiz; 1.01-RTC dentro do grupo
+        avisos.append("A nota original tem um destinatário diferente do tomador; o app não envia destinatário "
+                      "(nas novas emissões, o destinatário é o próprio tomador).")
 
     valor = parse_money(_txt(inf, "valores/vServPrest/vServ"))
     chave = (inf_nfse.get("Id", "") if inf_nfse is not None else "").removeprefix("NFS")

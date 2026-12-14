@@ -61,8 +61,9 @@ def dados(**over) -> dps.DadosEmissao:
     # Data de Brasília, e não a do sistema: a CI roda em UTC e, perto da meia-noite, a competência
     # ficaria depois do dhEmi (que ainda desconta 1 min de margem) → E0015.
     hoje = (dt.datetime.now(dps.TZ) - dt.timedelta(minutes=5)).date()
+    # versao 1.01: estes testes cobrem o modo de emergência; o 1.02 está em tests/test_leiaute.py
     base = dict(competencia=hoje, valor=Decimal("1500"), descricao="Serviço\nlinha 2",
-                serie="1", n_dps=7, ambiente="2")
+                serie="1", n_dps=7, ambiente="2", versao="1.01")
     base.update(over)
     return dps.DadosEmissao(**base)
 
@@ -109,7 +110,7 @@ def test_assinatura_valida_com_xmlsec(cert):
         pytest.skip(f"xmlsec indisponível: {exc}")
     root, ident = dps.montar(template(), dados())
     assinado = etree.fromstring(dps.serializar(cert.assinar(root, ident)))
-    dps.validar_xsd(assinado)
+    dps.validar_xsd(assinado, "1.01")
     sig = assinado.find("{http://www.w3.org/2000/09/xmldsig#}Signature")
     assert sig.nsmap.get(None) == "http://www.w3.org/2000/09/xmldsig#"  # sem prefixo ds:
     xmlsec.tree.add_ids(assinado, ["Id"])
