@@ -13,6 +13,7 @@
     <div><dt>Competência</dt><dd>{{ d.competencia|data }}</dd></div>
     <div><dt>Tomador</dt><dd>{{ t.tomador.nome if t.tomador else 'Não identificado' }}</dd></div>
     <div><dt>DPS</dt><dd>série {{ d.serie }}, nº {{ d.n_dps }}</dd></div>
+    <div class="col-span-2 sm:col-span-3"><dt>IBS/CBS</dt><dd>{{ resumo_ibscbs(t, d) }}</dd></div>
     {% if cert and cert.ok %}<div class="col-span-2 sm:col-span-3"><dt>Assinada com o certificado de</dt><dd>{{ cert.titular }}, {{ cert.documento|doc }}</dd></div>{% endif %}
   </dl>
   <div class="mt-4">

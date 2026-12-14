@@ -125,6 +125,19 @@ class ComercioExterior(BaseModel):
         return dados
 
 
+class IbsCbs(BaseModel):
+    """Classificação do IBS/CBS do serviço (grupo IBSCBS da DPS 1.02; docs/leiaute-102/plano.md, seção 3.3).
+
+    perfil vazio = automático pela tributação do ISSQN (R-IBS-6): exportação → "exportacao"; tributável com tomador
+    no Brasil ou sem tomador → "integral"; outros casos → "manual" (a escolher).
+    """
+
+    perfil: Literal["", "exportacao", "integral", "manual"] = ""
+    cst: str = ""  # só no perfil manual
+    c_class_trib: str = ""  # só no perfil manual
+    c_ind_op: str = ""  # integral (vazio = sugerido pelo cTribNac) e manual
+
+
 class Origem(BaseModel):
     tipo: Literal["xml", "pdf", "chave", "manual"] = "manual"
     arquivo: str = ""
@@ -149,6 +162,7 @@ class Template(BaseModel):
     servico: Servico = Field(default_factory=Servico)
     tributacao: Tributacao = Field(default_factory=Tributacao)
     com_ext: ComercioExterior = Field(default_factory=ComercioExterior)
+    ibscbs: IbsCbs = Field(default_factory=IbsCbs)
     origem: Origem = Field(default_factory=Origem)
     ultimo_valor: str = ""
     ultimo_valor_moeda: str = ""
