@@ -25,7 +25,7 @@ para o `AGENTS.md`).
 |---|---|---|
 | 0 — fundação | feita (o script opcional T0.7 ficou para quando o dono quiser conferir o contrato) | #34 |
 | F1 — situação da nota | feita | #38 |
-| F2 — cancelamento e análise fiscal | pendente | — |
+| F2 — cancelamento e análise fiscal | feita (falta o roteiro do dono, seção 10, passos 2 e 3) | branch `feat/eventos-f2-cancelamento` |
 | F3 — substituição | pendente | — |
 | F4 — sincronização pelo ADN | pendente | — |
 | Roteiro do dono (seção 10) | pendente | — |
