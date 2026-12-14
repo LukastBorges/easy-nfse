@@ -1,84 +1,319 @@
 {
-  "documentacao-atual": [
-    "ANEXO_A-MUNICIPIO_IBGE-PAISES_ISO2-v1.00-SNNFSe-20251210 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_a-municipio_ibge-paises_iso2-v1-00-snnfse-20251210.xlsx",
-    "ANEXO_B-NBS2-LISTA_SERVICO_NACIONAL-SNNFSe-v1.01-20260122 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_b-nbs2-lista_servico_nacional-snnfse-v1-01-20260122.xlsx",
-    "ANEXO_C-INDOP_IBSCBS-SNNFSe-v1.01 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-c-indop-ibscbs-snnfse-v1-01.xlsx",
-    "ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01-20260209 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_i-sefin_adn-dps_nfse-snnfse-v1-01-20260209.xlsx",
-    "ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.01-20260122 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_ii-sefin_adn-pedregevt_evt-snnfse-v1-01-20260122.xlsx",
-    "ANEXO_III-CNC-SNNFSe-v1.00-20251216 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_iii-cnc-snnfse-v1-00-20251216.xlsx",
-    "ANEXO_IV-ADN-SNNFSe-v1.00-20251216 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_iv-adn-snnfse-v1-00-20251216.xlsx",
-    "ANEXO_V-PAINEL_ADM_MUNICIPAL-SNNFSe-v1.00-20251216 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_v-painel_adm_municipal-snnfse-v1-00-20251216.xlsx",
-    "API - Manual de Contribuintes - Emissor Público Nacional - Emissão por Decisão Administrativa ou Judicial — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-emissor-publico-api-emissao-decisao-administrativa-e-judicial.pdf",
-    "API - Manual de Contribuintes - Emissor Público — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-emissor-publico-api-sistema-nacional-nfs-e-v1-2-out2025.pdf",
-    "API - Manual de Contribuintes - Guia de Utilização das APIs do ADN — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-apis-adn-sistema-nacional-nfse.pdf",
-    "API - Manual de Municípios - ADN (Compartilhamento) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-apis-adn-sistema-nacional-nfs-e-v1-2-out21025.pdf",
-    "API - Manual de Municípios - CNC (Cadastro Nacional de Contribuintes) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-cnc-api-sistema-nacional-nfs-e-v1-2-out21025.pdf",
-    "API - Manual de Municípios - Emissor Público — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-emissor-publico-api-sistema-nacional-nfs-e-v1-2-out21025.pdf",
-    "Guia do Emissor Público Nacional Web — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/guia-emissorpubliconacionalweb_snnfse-ern-v12.pdf",
-    "Guia do Painel Administrativo Municipal — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/guia-do-painel-administrativo-municipal-nfs-e-v1-2-out2025.pdf",
-    "NFSe-ESQUEMAS_XSD-v1.01-20260209 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/nfse-esquemas_xsd-v1-01-20260209.zip"
-  ],
-  "reforma-tributaria-rtc": [
-    "Anexo VIII versão 1.01.00 - Correlação entre Item de Serv., NBS, cClassTrib e cIndOp (AnexoVII) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexoviii-correlacaoitemnbsindopcclasstrib_ibscbs_v1-00-00.xlsx",
-    "Anexo VIII versão 1.02.00 (26/10/2026) - Correlação entre Item de Serv., NBS, cClassTrib e cIndOp (AnexoVII) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx",
-    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.01.03 - NT004 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/anexovi-leiautesrn_rtc_ibscbs-v1-01-03-nt004.xlsx",
-    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.02.01 - NT005 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-02-00.xlsx",
-    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.03.00 – NT007 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-03-00-2013-nt007.xlsx",
-    "AnexoVI-LeiautesRN_RTC_IBSCBS-v1.04.01 - NT009 v1.01 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-01-nt009.xlsx",
-    "AnexoVII-IndOp_IBSCBS_V1.00.00 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-00-00.xlsx",
-    "AnexoVII-IndOp_IBSCBS_V1.01.00 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-01-00.xlsx",
-    "AnexoVII-IndOp_IBSCBS_v1.03.00 - NT009 v1.01 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
-    "AnexoVIII versão 1.00.00 - Correlação entre Item de Serviço, NBS, cClassTrib e cIndOp (AnexoVII) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexoviii-correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
-    "Esquemas XSD - AnexoVI-LeiautesRN_RTC_IBSCBS-V1.01.03 - NT004 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/nfse-esquemas_xsd-rtc-v1-00-20251210.zip",
-    "Nota Técnica 010 SE/CGNFS-e nº 010 versão 1.00 — https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
-    "Nota Técnica SE/CGNFS-e nº 001 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-001-se-cgnfse-novo-layout-rtc.pdf",
-    "Nota Técnica SE/CGNFS-e nº 002 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-se-cgnfs-e-no-002-de-28-de-fevereiro-de-2025",
-    "Nota Técnica SE/CGNFS-e nº 003 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-003-1-2-se-cgnfse-novo-layout-rtc.pdf",
-    "Nota Técnica SE/CGNFS-e nº 004 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/nt-004-se-cgnfse-novo-layout-rtc-v2-00-20251210.pdf",
-    "Nota Técnica SE/CGNFS-e nº 005 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-005-se-cgnfse-novo-layout-rtc.pdf",
-    "Nota Técnica SE/CGNFS-e nº 006 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-006-se-cgnfse-leiaute-nfse-via.pdf",
-    "Nota Técnica SE/CGNFS-e nº 007 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-007-se-cgnfse-v1-0.pdf",
-    "Nota Técnica SE/CGNFS-e nº 008 — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-008-se-cgnfse-danfse-20260714-v1-02.pdf",
-    "Nota Técnica SE/CGNFS-e nº 009 versão 1.01 (01/10/2026) — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-009-se-cgnfs-e-v-1-01.pdf",
-    "aqui — https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita",
-    "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
-    "link — https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica"
-  ],
-  "notas-tecnicas": [
-    "Nota Técnica SE/CGNFS-e nº 006 - Leiaute da NFS-e Via - versão 1.00 — https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-006-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
-    "Nota Técnica SE/CGNFS-e nº 010 - Leiaute da NFS-e Via e Evento de Manifestação do Adquirente - versão 1.00 — https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf"
-  ],
-  "atualizacoes-e-implantacoes": [
-    "01/07/2026 Ajustes nas regras E1577, E1549 e E1554 com o objetivo de permitir o correto compartilhamento ao ADN, pelos Municípios, dos documentos fiscais que possuem os grupos IBSCBS preenchidos. Havia divergência no cálculo e validação dos valores dos campos pAliqEfetUF, pAliqEfetMun e pAliqEfetCBS. Em resumo, esses campos são obrigatórios e devem ser iguais às alíquotas (pIBSUF, pIBSMun e pCBS, respectivamente) quando não houver redutores.",
-    "03/08/2026 Consulta Pública com exibição dos grupos IBS/CBS; Geração do DANFSe atualizada em conformidade com a Nota Técnica 008 (NT008), por meio da Consulta Pública, do Portal do Contribuinte e do Painel Administrativo Municipal; Evolução do DANFSE e da Consulta Pública: Novos grupos IBS/CBS; Evolução Sefin - Endereço no Exterior do Prestador/Fornecedor; e Desativação da API do DANFSe do ADN (versão 1.0).",
-    "10/08/2026 Evolução para tratamento do CNPJ alfanumérico; Emissor Nacional Web - Evolução para destaque de IBS/CBS - NT 004; Emissor Nacional Web para Decisões Administrativas e Judiciais com grupos IBS/CBS; Emissor Nacional Web - Ajustes na Consulta e Ordenação por Datas (Notas emitidas e recebidas); Ajuste no enquadramento e desenquadramento do Simples Nacional na funcionalidade de Substituição de Notas; SEFIN Nacional - Tratamento de casos de enquadramento e desenquadramento de emitente no Simples Nacional; e Evolução no Controle de Acesso ao Portal do Contribuinte.",
-    "13/03/2026 - Desligamento da regras E1543, E1547 e E1552 que causavam conflito com demais regras existentes; - Desligamento da regra E0675 e os respectivos reflexos nos emissores nacionais para permitir a informação de tributos federais por prestador/fornecedor pessoa física (CPF); - Melhoria no tratamento da integração com a Calculadora de Tributos para retornar ao usuário a mensagem de erro real que foi lançada pela própria integração; - Ajuste no compartilhamento ADN para tratar corretamente o local de incidência de ISSQN em casos de serviço do subitem 14.14; - Correção do Emissor Nacional Web para aceitar a faixa de série correta (entre 80000 e 89999) quando emissão indicar transcrição manual de número e série de DPS; - Melhoria no tratamento de falhas de esquema para não retornar 999 em alguns casos (exemplo: quando o arquivo não possui o atributo xmlns); - Ajuste na API de consulta NFS-e da Sefin Nacional para considerar codificação UTF-8 no retorno da chamada.",
-    "20/10/2026 - - Reposicionamento dos campos CST e cClassTrib na estrutura do XML da nota fiscal (item 2.16 da Nota Técnica 009); - Inclusão dos novos fatos geradores na API de emissão (códigos 99.02 a 99.04, itens 2.15 da Nota Técnica 009 e 2.1.3 da Nota Técnica 005); - Criação do grupo vAjusteBC a partir do merge dos grupos vDedRed e gReeRepRes (item 2.3 da Nota Técnica 009).",
-    "24/04/2026 Correção de códigos de mensagens, conforme abaixo e criação da regra E1000 para retornar erros da Calculadora RTC. - RNG6110 mudou para E1235 - Falha Schema XML; - E6151 mudou para E1634 - Certificado Digital fora do padrão estabelecido; - E6152 mudou para E1200 - Certificado Digital da transmissao inválido; - E6154 mudou para E1229 - Xml não está utilizando codificação UTF-8; - E6155 mudou para E1228 - Xml declarado com prefixo de namespace; e - E6157 mudou para E1225 - Falha ao descompactar XML Zip B64.",
-    "28/09/2026 Nova funcionalidade no Painel Administrativo Municipal para permitir antecipar a adoção do Emissor Nacional para optantes pelo Simples Nacional Nova funcionalidade no Painel Administrativo Municipal para permitir antecipar a adoção do Emissor Nacional para optantes pelo Simples Nacional"
-  ],
-  "apis": [
-    "https://adn.nfse.gov.br/cnc/consulta/docs/index.html",
-    "https://adn.nfse.gov.br/cnc/docs/index.html",
-    "https://adn.nfse.gov.br/cnc/municipio/docs/index.html",
-    "https://adn.nfse.gov.br/contribuintes/docs/index.html",
-    "https://adn.nfse.gov.br/danfse/docs/index.html",
-    "https://adn.nfse.gov.br/docs/index.html",
-    "https://adn.nfse.gov.br/municipios/docs/index.html",
-    "https://adn.nfse.gov.br/parametrizacao/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/cnc/consulta/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/cnc/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/cnc/municipio/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/contribuintes/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/danfse/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/municipios/docs/index.html",
-    "https://adn.producaorestrita.nfse.gov.br/parametrizacao/docs/index.html",
-    "https://sefin.nfse.gov.br/SefinNacional/docs/index",
-    "https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index",
-    "https://www.nfse.gov.br/PainelMunicipal/Login?ReturnUrl=%2fPainelMunicipal — https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index",
-    "https://www.producaorestrita.nfse.gov.br/PainelMunicipal/Login?ReturnUrl=%2fPainelMunicipal — https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index"
-  ],
+  "documentacao-atual": {
+    "ANEXO_A-MUNICIPIO_IBGE-PAISES_ISO2-v1.00-SNNFSe": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-a-municipio-ibge-paises-iso2-snnfse-v1.00-20251210.xlsx",
+      "sha256": "238b715ab2dcc2c9e0857c44d69048e0af806b45ec8499568342de4a37f4419d"
+    },
+    "ANEXO_B-NBS2-LISTA_SERVICO_NACIONAL-SNNFSe-v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-b-nbs2-lista-servico-nacional-snnfse-v1.01-20260122.xlsx",
+      "sha256": "e74b0be8ad204e458932efb1716225a3fb5703a84e5475ce5c4c6789d1c61b1a"
+    },
+    "ANEXO_C-INDOP_IBSCBS-SNNFSe-v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-c-indop-ibscbs-snnfse-v1.01.xlsx",
+      "sha256": "f59f066c5c3584ac26cc07d9b23f9fb6713e4bc9212b5e37fededf9244f29d15"
+    },
+    "ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-i-sefin-adn-dps-nfse-snnfse-v1.01-20260209.xlsx",
+      "sha256": "de5bc492959eadc8bfa7540e16939995924f2188f743648eaf84d3b31e9eeb7c"
+    },
+    "ANEXO_I-SEFIN_ADN-DPS_NFSe-SNNFSe-v1.02": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo_i-sefin_adn-dps_nfse-snnfse-v1-02-20261210.xlsx",
+      "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a"
+    },
+    "ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.01-20260122.xlsx",
+      "sha256": "5abe83d7e51023ffa979cc466c628399f3e4bbf03c293b5b1a0817e873eb428e"
+    },
+    "ANEXO_II-SEFIN_ADN-PEDREGEVT_EVT-SNNFSe-v1.02": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-ii-sefin-adn-pedregevt-evt-snnfse-v1.02-20261208.xlsx",
+      "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c"
+    },
+    "ANEXO_III-CNC-SNNFSe-v1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-iii-cnc-snnfse-v1.00-20251216.xlsx",
+      "sha256": "dce1b5b49a0cce5bcd8ac8a8e06fe36eb1e695d08a1da9fefadffc68eecd97da"
+    },
+    "ANEXO_IV-ADN-SNNFSe-v1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-iv-adn-snnfse-v1.00-20251216.xlsx",
+      "sha256": "fa778d0b6e58d62d90d72225b0495805108a4f4983ac77076044a21d8036302f"
+    },
+    "ANEXO_V-PAINEL_ADM_MUNICIPAL-SNNFSe-v1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/anexo-v-painel-adm-municipal-snnfse-v1.00-20251216.xlsx",
+      "sha256": "74da67e240f80533deb2053610cfc4d7c52a0a1ae001ffa273c43bf508b22a89"
+    },
+    "API - Manual de Contribuintes - Emissor Público": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-emissor-publico-api-snnfse-v1.0-20250317.pdf",
+      "sha256": "ac2f36e34ff565cc36d67c5d67415c33cc09f27b2dea006e8da9bcd2ddce5581"
+    },
+    "API - Manual de Contribuintes - Emissor Público Nacional - Emissão por Decisão Administrativa ou Judicial": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-emissor-publico-api-emissao-decisao-administrativa-judicial-v1.0-20260126.pdf",
+      "sha256": "f6d39849f57ed48893fa435f69069edfaa1154b067c286e73514ff870814ce69"
+    },
+    "API - Manual de Contribuintes - Guia de Utilização das APIs do ADN - versão 1.1": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-contribuintes-api-adn-snnfse-v1-1-20261103.pdf",
+      "sha256": "f3c7cf067a51a768c1d60b94d4b13be2d505528885df576af1668832164f7212"
+    },
+    "API - Manual de Municípios - ADN (Compartilhamento)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-api-adn-snnfse-v2.0-20251125.pdf",
+      "sha256": "58961f610d204a8cccc872b42cfbf1cadd55f0e502855a3065e303dd9993271c"
+    },
+    "API - Manual de Municípios - CNC (Cadastro Nacional de Contribuintes)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-cnc-api-snnfse-v1.0-20250325.pdf",
+      "sha256": "378624952822e466edaaebaa5b49c89aff54d36a7a8808f781c991459fa0b449"
+    },
+    "API - Manual de Municípios - Emissor Público": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/manual-municipios-emissor-publico-api-snnfse-v1.0-20250317.pdf",
+      "sha256": "3b5e982be9298ecc72ee254e26eb6824dc13d2e05704a83f01aa7a8fd321916e"
+    },
+    "Guia do Emissor Público Nacional Web": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/guia-emissor-publico-nacional-web-snnfse-erv-v1.4-20261208.pdf",
+      "sha256": "322e5c5c86163dd18fe565d9887dd4ef1a28b20ea2ac36db1b1b14ece60186ec"
+    },
+    "Guia do Painel Administrativo Municipal": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/guia-painel-administrativo-municipal-snnfse-v1.4-20261208.pdf",
+      "sha256": "c3a366db606ad7b2d16d47826f1e0376191561026cae1e60c66f6d8dccf30e99"
+    },
+    "NFSe-ESQUEMAS_XSD-v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.01-20260209.zip",
+      "sha256": "e7935cbd9470527c6cc32984c1b2263e614183bf0139ce2733eaaed2de9a8072"
+    },
+    "NFSe-ESQUEMAS_XSD-v1.02": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/documentacao-atual/esquemas-xsd-v1.02-20261208.zip",
+      "sha256": "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3"
+    },
+    "https://adn.nfse.gov.br/docs/index.html": {
+      "href": "https://adn.nfse.gov.br/docs/index.html"
+    },
+    "https://adn.nfse.gov.br/v2/docs/index.html": {
+      "href": "https://adn.nfse.gov.br/v2/docs/index.html"
+    },
+    "https://sefin.nfse.gov.br/SefinNacional/docs/index": {
+      "href": "https://sefin.nfse.gov.br/SefinNacional/docs/index"
+    },
+    "https://sefin.nfse.gov.br/v2/docs/index": {
+      "href": "https://sefin.nfse.gov.br/v2/docs/index"
+    }
+  },
+  "reforma-tributaria-rtc": {
+    "Anexo VIII versão 1.01.00 - Correlação entre Item de Serv., NBS, cClassTrib e cIndOp (AnexoVII)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexoviii-correlacaoitemnbsindopcclasstrib_ibscbs_v1-00-00.xlsx",
+      "sha256": "86c3e30fef9186472a4b4eabae79d471aaa62699497d200f478c7fa95ef326bf"
+    },
+    "Anexo VIII versão 1.02.00 (26/10/2026) - Correlação entre Item de Serv., NBS, cClassTrib e cIndOp (AnexoVII)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexo_viii-tabela-correlacao-v01-02-00-20261026.xlsx",
+      "sha256": "12cc80bc92687856b47e961b98cdbaa3f8cae568c099b3ef71994e73482ac7d0"
+    },
+    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.01.03 - NT004": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/anexovi-leiautesrn_rtc_ibscbs-v1-01-03-nt004.xlsx",
+      "sha256": "d0938c94bf2344dfd1a41927b58841a9165989cb8a75c31bd89f0d5a50c5b2f8"
+    },
+    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.02.01 - NT005": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-02-00.xlsx",
+      "sha256": "787bdaa3ba0d1bd89355c2a3539d232d223e105008b1831c603bdb56c0b4a267"
+    },
+    "AnexoVI-LeiautesRN_RTC_IBSCBS-V1.03.00 – NT007": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-03-00-2013-nt007.xlsx",
+      "sha256": "5b053aada7434c2e25551911917f4d30cdaccd2ca312b1dd9a3cb4241b81b6de"
+    },
+    "AnexoVI-LeiautesRN_RTC_IBSCBS-v1.04.02 - NT009 v1.02": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovi-leiautesrn_rtc_ibscbs-v1-04-02-nt009.xlsx",
+      "sha256": "5c585d80f6c789bd0180131ae526829ced4a4833d89c7d0c323be8965c319697"
+    },
+    "AnexoVII-IndOp_IBSCBS_V1.00.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-00-00.xlsx",
+      "sha256": "f60057126162c7e81d94cb12b7369f9f80d6540c7794cf14afdd55ddebd9b2b1"
+    },
+    "AnexoVII-IndOp_IBSCBS_V1.01.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-01-00.xlsx",
+      "sha256": "9755cd6742b76286cce9f8710cd914b719552d7e3478f30f52a2c1f6cf5918b0"
+    },
+    "AnexoVII-IndOp_IBSCBS_v1.03.00 - NT009 v1.01": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
+      "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa"
+    },
+    "AnexoVIII versão 1.00.00 - Correlação entre Item de Serviço, NBS, cClassTrib e cIndOp (AnexoVII)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexoviii-correlacaoitemnbsindopcclasstrib_ibscbs_v1-01-00.xlsx",
+      "sha256": "a21be0e86b7ae2c0c1cfec4ef0d398b96520345790b50f79e4c5b7d1dfe32fb3"
+    },
+    "Esquemas XSD - AnexoVI-LeiautesRN_RTC_IBSCBS-V1.01.03 - NT004": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/nfse-esquemas_xsd-rtc-v1-00-20251210.zip",
+      "sha256": "6a0d470e5b14bae227d28d348e78a760b8db141ed089cb5c1b1535ae82b46662"
+    },
+    "Nota Técnica 010 SE/CGNFS-e nº 010 versão 1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
+      "sha256": "18cd169f76f7f94975f031d7d14d39baa67c42714d2f031c2b62d791589af104"
+    },
+    "Nota Técnica SE/CGNFS-e nº 001": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-001-se-cgnfse-novo-layout-rtc.pdf",
+      "sha256": "4adabe0b9085f321f5aff81deadb6813befd843ed650b8ef9d399c8795015217"
+    },
+    "Nota Técnica SE/CGNFS-e nº 002": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nota-tecnica-se-cgnfs-e-no-002-de-28-de-fevereiro-de-2025"
+    },
+    "Nota Técnica SE/CGNFS-e nº 003": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-003-1-2-se-cgnfse-novo-layout-rtc.pdf",
+      "sha256": "2b88fd94638cb9a4dedcc8374220f013bd7a1131990364257a1e4e96be7812d7"
+    },
+    "Nota Técnica SE/CGNFS-e nº 004": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/nt-004-se-cgnfse-novo-layout-rtc-v2-00-20251210.pdf",
+      "sha256": "d0938c94bf2344dfd1a41927b58841a9165989cb8a75c31bd89f0d5a50c5b2f8"
+    },
+    "Nota Técnica SE/CGNFS-e nº 005": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-005-se-cgnfse-novo-layout-rtc.pdf",
+      "sha256": "c4edd43536dd69b370704532f64c1bdb2a754ac89dd5eb84b16ad9efb3d4d8fb"
+    },
+    "Nota Técnica SE/CGNFS-e nº 006": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-006-se-cgnfse-leiaute-nfse-via.pdf",
+      "sha256": "c6b7fd8a47c15f59766d974c62edb5fc8c94f3dac4e8f9e26e16ddff6dcb944b"
+    },
+    "Nota Técnica SE/CGNFS-e nº 007": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-007-se-cgnfse-v1-0.pdf",
+      "sha256": "24e46b39fcf73d40b8241147b2c0607159893fd5934f16f63f3103343972cf05"
+    },
+    "Nota Técnica SE/CGNFS-e nº 008 versão 1.3 (02/12/2026)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-008-se-cgnfse-danfse-v1-03.pdf",
+      "sha256": "4da7e6d462d0b7259d5dad9952148b737a0cc45abc34a771d88a4d8da6127d1e"
+    },
+    "Nota Técnica SE/CGNFS-e nº 009 versão 1.02 (23/10/2026)": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-009-se-cgnfse-v1-02.pdf",
+      "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0"
+    },
+    "aqui": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita"
+    },
+    "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf": {
+      "href": "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
+      "sha256": "18cd169f76f7f94975f031d7d14d39baa67c42714d2f031c2b62d791589af104"
+    },
+    "link": {
+      "href": "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica"
+    }
+  },
+  "producao-restrita": {
+    "Anexo I SEFIN ADN DPS NFSe SNNFSe Produção Restrita versão 1.02 20261210": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/anexo_i-sefin_adn-dps_nfse-snnfse_prodrest-v1-02-20261210.xlsx",
+      "sha256": "8cfdca673129cba16ec570a6cc87a13251b367f14947f7e6c11e6f82ca068f6a"
+    },
+    "Anexo II SEFIN ADN PEDREGEVT EVT SNNFSe Produção Restrita versão 1.02 20261208": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/anexo_ii-sefin_adn-pedregevt_evt-snnfse_prodrest-v1-02-20261208.xlsx",
+      "sha256": "134e0cc3a449c7b74b7148148d8a25345d81d7b419146faaf5269332a88ca37c"
+    },
+    "Anexo VII IndOp IBSCBS versão 1.03.00": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/anexovii-indop_ibscbs_v1-03-00-nt009.xlsx",
+      "sha256": "95f30a44ee94adeea57fb92f3a0337b1e62fdc106f393e73894087889be9e5aa"
+    },
+    "Esquemas XSD Produção Restrita 20261208": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/esquemas-xsd-producao-restrita-20261208.zip",
+      "sha256": "1674752917cda3f7d7ba318c4550e2dd9a1c5af93009680f24f42616db4529e3"
+    },
+    "Guia do Emissor Público Nacional Web (com formulário IBS/CBS) versão 1.4 20261124": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/prod-res-guia-emissor-publico-nacional-web-snnfse-ern-v1-4-20261124.pdf",
+      "sha256": "322e5c5c86163dd18fe565d9887dd4ef1a28b20ea2ac36db1b1b14ece60186ec"
+    },
+    "Guia do Painel Administrativo Municipal versão 1.4 20261123": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/prod-res-guia-painel-administrativo-municipal-snnfse-v1-4-20261123.pdf",
+      "sha256": "c3a366db606ad7b2d16d47826f1e0376191561026cae1e60c66f6d8dccf30e99"
+    },
+    "Guia para Utilização do Módulo de Apuração Nacional": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/guia-utilizacao-do-man-v1-00-08abr2026.pdf",
+      "sha256": "36b091e4cff418330825ebd8eb9ee3d03bf623118b00c0b66ffb274af73c2626"
+    },
+    "Manual dos Municípios API ADN versão 2.1 20261123": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/prod-res-manual-municipios-apis-adn-snnfse-v2-1-20261123.pdf",
+      "sha256": "34fd821da3c3ecdbfa9603ad3925863cffc7e8b92c42d1e670dd7c4c705fa718"
+    },
+    "Manual dos Municípios API Emissor Público versão 1.2 20261123": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/producao-restrita/prod-res-manual-municipios-emissor-publico-api-snnfse-v1-2-20261123.pdf",
+      "sha256": "79d2832343c5cffa6d178824e5029a115a04f4ba72753e310e4d36113700695e"
+    },
+    "Nota Técnica SE/CGNFS-e nº 009 v1.02": {
+      "href": "https://www.gov.br/nfse/pt-br/biblioteca/documentacao-tecnica/rtc/nt-009-se-cgnfse-v1-02.pdf",
+      "sha256": "1f68683881d15ec09af01a786ed52861dad0af18d5878665d23d082a5f75a3b0"
+    }
+  },
+  "notas-tecnicas": {
+    "Nota Técnica SE/CGNFS-e nº 006 - Leiaute da NFS-e Via - versão 1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-006-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
+      "sha256": "1a09fbc420958f519f5476eb773c5d5f7e87ff99cbace08a9f7ed7b18221aa2f"
+    },
+    "Nota Técnica SE/CGNFS-e nº 010 - Leiaute da NFS-e Via e Evento de Manifestação do Adquirente - versão 1.00": {
+      "href": "https://www.gov.br/nfse/pt-br/nfs-e-via/documentacao-tecnica/notas-tecnicas/nt-010-se-cgnfse-leiaute-nfse-via-v-1.00.pdf",
+      "sha256": "18cd169f76f7f94975f031d7d14d39baa67c42714d2f031c2b62d791589af104"
+    }
+  },
+  "atualizacoes-e-implantacoes": {
+    "08/12/2026": "Produção: Releases 1, 2 e 3 da NT009. (Acesse aqui o cronograma com a lista de evoluções implantadas)",
+    "07/12/2026": "Produção restrita: Release 3 da NT009 v1.02",
+    "27/11/2026": "Produção restrita: Nova versão da Calculadora de Tributos: Nova tabela de códigos \"cIndOp\" (AnexoVII-IndOp_IBSCBS_v1.03.00), com data de vigência iniciando em 01/11/2026; Antecipação da alíquota da CBS que irá vigorar em 01/01/2027, com data de vigência de 01/11/2026.",
+    "25/11/2026": "Produção restrita: API SEFIN Nacional Inclusão do campo “verCalcIBSCBS”, que identifica a versão da Calculadora de Tributos utilizada na geração da NFS-e pela Sefin Nacional; Novas validações de endereços do tomador/adquirente e destinatário, com reflexos na definição do local de incidência do ISSQN para operações enquadradas no subitem 17.05; Reorganização das informações do destinatário na estrutura da DPS; Ampliação das informações exigidas para operações de comércio exterior, com novos campos e regras específicas; Criação do campo “vAjusteBCIBSCBSComExt” para ajustes da base de cálculo do IBS e da CBS em situações específicas de comércio exterior; Atualização das informações relativas a atividades de eventos, incluindo identificação do município do evento em hipóteses específicas; Nota do Tomador/Intermediário para os casos de importação de serviços; Procuração e Alternância de Perfis API de Parâmetros Municipais consulta de todos os serviços parametrizados por um município em uma determinada data de competência; consulta ao primeiro NSU de um município para uma data informada (data de geração do NSU); consulta ao primeiro NSU de um contribuinte para uma data informada (data de geração do NSU). Emissor Nacional Web A atualização vai ser feita no Release 3.",
+    "31/10/2026": "Produção: Implantação no Emissor Nacional da funcionalidade de alternância de perfis e procurações, com as seguintes opções: Responsável legal de pessoa jurídica representando sua empresa; Alternância entre estabelecimentos ou empresas que possuam a mesma raiz de CNPJ; Atuação em nome de terceiros mediante procuração eletrônica válida para os serviços da NFS-e.",
+    "20/10/2026": "Produção restrita: API SEFIN Nacional Reposicionamento dos campos CST e cClassTrib na estrutura do XML da nota fiscal (item 2.16 da Nota Técnica 009); Inclusão dos novos fatos geradores na API de emissão (códigos 99.02 a 99.04, itens 2.15 da Nota Técnica 009 e 2.1.3 da Nota Técnica 005); Criação do grupo vAjusteBC a partir do merge dos grupos vDedRed e gReeRepRes (item 2.3 da Nota Técnica 009). Emissor Nacional Web A atualização vai ser feita no Release 3.",
+    "28/09/2026": "Produção: Nova funcionalidade no Painel Administrativo Municipal para permitir antecipar a adoção do Emissor Nacional para optantes pelo Simples Nacional | Produção restrita: Nova funcionalidade no Painel Administrativo Municipal para permitir antecipar a adoção do Emissor Nacional para optantes pelo Simples Nacional",
+    "10/08/2026": "Produção: Evolução para tratamento do CNPJ alfanumérico; Emissor Nacional Web - Evolução para destaque de IBS/CBS - NT 004; Emissor Nacional Web para Decisões Administrativas e Judiciais com grupos IBS/CBS; Emissor Nacional Web - Ajustes na Consulta e Ordenação por Datas (Notas emitidas e recebidas); Ajuste no enquadramento e desenquadramento do Simples Nacional na funcionalidade de Substituição de Notas; SEFIN Nacional - Tratamento de casos de enquadramento e desenquadramento de emitente no Simples Nacional; e Evolução no Controle de Acesso ao Portal do Contribuinte.",
+    "03/08/2026": "Produção: Consulta Pública com exibição dos grupos IBS/CBS; Geração do DANFSe atualizada em conformidade com a Nota Técnica 008 (NT008), por meio da Consulta Pública, do Portal do Contribuinte e do Painel Administrativo Municipal; Evolução do DANFSE e da Consulta Pública: Novos grupos IBS/CBS; Evolução Sefin - Endereço no Exterior do Prestador/Fornecedor; e Desativação da API do DANFSe do ADN (versão 1.0).",
+    "01/07/2026": "Produção: Ajustes nas regras E1577, E1549 e E1554 com o objetivo de permitir o correto compartilhamento ao ADN, pelos Municípios, dos documentos fiscais que possuem os grupos IBSCBS preenchidos. Havia divergência no cálculo e validação dos valores dos campos pAliqEfetUF, pAliqEfetMun e pAliqEfetCBS. Em resumo, esses campos são obrigatórios e devem ser iguais às alíquotas (pIBSUF, pIBSMun e pCBS, respectivamente) quando não houver redutores.",
+    "24/04/2026": "Produção: Correção de códigos de mensagens, conforme abaixo e criação da regra E1000 para retornar erros da Calculadora RTC. RNG6110 mudou para E1235 - Falha Schema XML; E6151 mudou para E1634 - Certificado Digital fora do padrão estabelecido; E6152 mudou para E1200 - Certificado Digital da transmissao inválido; E6154 mudou para E1229 - Xml não está utilizando codificação UTF-8; E6155 mudou para E1228 - Xml declarado com prefixo de namespace; e E6157 mudou para E1225 - Falha ao descompactar XML Zip B64.",
+    "13/03/2026": "Produção: Desligamento da regras E1543, E1547 e E1552 que causavam conflito com demais regras existentes; Desligamento da regra E0675 e os respectivos reflexos nos emissores nacionais para permitir a informação de tributos federais por prestador/fornecedor pessoa física (CPF); Melhoria no tratamento da integração com a Calculadora de Tributos para retornar ao usuário a mensagem de erro real que foi lançada pela própria integração; Ajuste no compartilhamento ADN para tratar corretamente o local de incidência de ISSQN em casos de serviço do subitem 14.14; Correção do Emissor Nacional Web para aceitar a faixa de série correta (entre 80000 e 89999) quando emissão indicar transcrição manual de número e série de DPS; Melhoria no tratamento de falhas de esquema para não retornar 999 em alguns casos (exemplo: quando o arquivo não possui o atributo xmlns); Ajuste na API de consulta NFS-e da Sefin Nacional para considerar codificação UTF-8 no retorno da chamada."
+  },
+  "cronograma-nt009": {
+    "Release 1": "Entrada em produção restrita: 20/10/2026 Implantado | Entrada em produção: 08/12/2026 Implantado",
+    "Release 2 **": "Entrada em produção restrita: 24/11/2026 Implantado | Entrada em produção: 08/12/2026 Implantado",
+    "Release 3 ***": "Entrada em produção restrita: 07/12/2026 Implantado | Entrada em produção: 08/12/2026 Implantado",
+    "Release 4": "Entrada em produção restrita: 24/12/2026 | Entrada em produção: 24/12/2026"
+  },
+  "noticias": {
+    "Atendimento aos contribuintes passa a ser realizado diretamente pelos Municípios": "https://www.gov.br/nfse/pt-br/noticias/atendimento-aos-contribuintes-passa-a-ser-realizado-diretamente-pelos-municipios",
+    "CGNFS-e e Entidades debatem classificação tributária de serviços funerários e seus impactos sobre o IBS": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-e-entidades-debatem-classificacao-tributaria-de-servicos-funerarios-e-seus-impactos-sobre-o-ibs",
+    "CGNFS-e informa: Ato Conjunto RFB/CGIBS nº 7/2026 atualiza o cronograma de obrigatoriedade de emissão da NFS-e para IBS e CBS.": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-ato-conjunto-rfb-cgibs-no-7-2026-atualiza-o-cronograma-de-obrigatoriedade-de-emissao-da-nfs-e-para-ibs-e-cbs",
+    "CGNFS-e informa: disponibilizadas no ambiente de testes o release 1 das evoluções da Nota Técnica 009": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-disponibilizadas-no-ambiente-de-testes-o-release-1-das-evolucoes-da-nota-tecnica-009",
+    "CGNFS-e informa: disponibilizado no ambiente de testes o Release 2 das evoluções da Nota Técnica 009": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-informa-disponibilizado-no-ambiente-de-testes-o-release-2-das-evolucoes-da-nota-tecnica-009",
+    "CGNFS-e orienta sobre os prazos para destaque de IBS/CBS nas notas fiscais de serviço": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-orienta-sobre-os-prazos-para%20destaque-de-ibs-cbs-nas-notas-fiscais-de-servico",
+    "CGNFS-e se reúne para apresentar entregas e alinhar os próximos passos da plataforma": "https://www.gov.br/nfse/pt-br/noticias/cgnfs-e-se-reune-para-apresentar-entregas-e-alinhar-os-proximos-passos-da-plataforma",
+    "Comitê Gestor da NFS-e e Fiscos da União, Estados e Municípios reúnem-se em São Paulo": "https://www.gov.br/nfse/pt-br/noticias/comite-gestor-da-nfs-e-e-fiscos-da-uniao-estados-e-municipios-reunem-se-em-sao-paulo",
+    "Comitê Gestor da NFS-e realiza nova etapa de homologação de funcionalidades para a Reforma Tributária em Belo Horizonte/MG": "https://www.gov.br/nfse/pt-br/noticias/comite-gestor-da-nfs-e-realiza-nova-etapa-de-homologacao-de-funcionalidades-para-a-reforma-tributaria-em-belo-horizonte-mg",
+    "Comitê Gestor da NFS-e realiza primeira reunião presencial do GT Empresas em São Paulo": "https://www.gov.br/nfse/pt-br/noticias/comite-gestor-da-nfs-e-realiza-primeira-reuniao-presencial-do-gt-empresas-em-sao-paulo",
+    "Comitê Gestor da NFS-e se reúne Belo Horizonte/MG para homologar novas funcionalidades para a Reforma Tributária": "https://www.gov.br/nfse/pt-br/noticias/comite-gestor-da-nfs-e-se-reune-belo-horizonte-mg-para-homologar-novas-funcionalidades-para-a-reforma-tributaria",
+    "Comitê Gestor do Simples Nacional prorroga a obrigatoriedade de emissão de notas fiscais de serviço pelo Emissor Nacional da NFS-e": "https://www.gov.br/nfse/pt-br/noticias/comite-gestor-do-simples-nacional-prorroga-a-obrigatoriedade-de-emissao-de-notas-fiscais-de-servico-pelo-emissor-nacional-da-nfs-e",
+    "DANFSE: novos ajustes e prorrogação do prazo para adequação": "https://www.gov.br/nfse/pt-br/noticias/danfse-novos-ajustes-de-leiaute-e-prorrogacao-do-prazo-para-adequacao",
+    "Disponibilizadas em produção as evoluções da Nota Técnica 010 da NFS-e Via": "https://www.gov.br/nfse/pt-br/noticias/disponibilizadas-em-producao-as-evolucoes-da-nota-tecnica-010-da-nfs-e-via",
+    "Manutenção no ambiente do CNPJ neste sábado (25) não afetará os principais serviços da NFS-e": "https://www.gov.br/nfse/pt-br/noticias/manutencao-no-ambiente-do-cnpj-neste-sabado-25-nao-afetara-os-principais-servicos-da-nfs-e",
+    "Municípios sem adesão ou parametrização da NFS-e já estão sujeitos a bloqueio de transferências": "https://www.gov.br/nfse/pt-br/noticias/municipios-sem-adesao-ou-parametrizacao-da-nfs-e-ja-estao-sujeitos-a-bloqueio-de-transferencias",
+    "NFS-e Nacional: confira as orientações sobre leiaute em produção, regras de preenchimento de IBS/CBS e status da Nota Técnica 009": "https://www.gov.br/nfse/pt-br/noticias/nfs-e-nacional-confira-oas-rientacoes-sobre-leiaute-em-producao-regras-de-preenchimento-de-ibs-cbs-e-status-da-nota-tecnica-009",
+    "NFS-e Via: Publicada nova API para consulta de alíquotas do ISS": "https://www.gov.br/nfse/pt-br/noticias/nfs-e-via-publicada-nova-api-para-consulta-de-aliquotas-do-iss",
+    "NFS-e informa: diretrizes sobre a Obrigatoriedade da Emissão da NFS-e Nacional para Optantes do Simples Nacional": "https://www.gov.br/nfse/pt-br/noticias/nfs-e-informa-diretrizes-sobre-a-obrigatoriedade-da-emissao-da-nfs-e-nacional-para-optantes-do-simples-nacional",
+    "NFS-e informa: indisponibilidade do ambiente do CNPJ no dia 25 de julho": "https://www.gov.br/nfse/pt-br/noticias/nfs-e-informa-indisponibilidade-do-ambiente-do-cnpj-no-dia-25-de-julho",
+    "Nova funcionalidade no Painel Administrativo Municipal permite antecipar a adoção do Emissor Nacional para optantes pelo Simples Nacional": "https://www.gov.br/nfse/pt-br/noticias/nova-funcionalidade-no-painel-administrativo-municipal-permite-antecipar-a-adocao-do-emissor-nacional-para-optantes-pelo-simples-nacional",
+    "Nova funcionalidade possibilita representação e alternância de perfis na NFS-e": "https://www.gov.br/nfse/pt-br/noticias/nova-funcionalidade-possibilita-representacao-e-alternancia-de-perfis-na-nfs-e",
+    "Plataforma NFS-e disponibiliza novas evoluções em Produção Restrita e divulga cronograma de implantação": "https://www.gov.br/nfse/pt-br/noticias/plataforma-nfs-e-disponibiliza-novas-evolucoes-em-producao-restrita-e-divulga-cronograma-de-implantacao",
+    "Publicada a Nota Técnica 009 com evoluções da NFS-e": "https://www.gov.br/nfse/pt-br/noticias/publicada-a-nota-tecnica-009-da-nfs-e",
+    "Publicado o Ato Técnico Conjunto RFB/CGIBS nº 7 aprovando a versão 1.01 da Nota Técnica 009 NFS-e e a Nota Técnica 010 da NFS-e Via": "https://www.gov.br/nfse/pt-br/noticias/publicado-o-ato-tecnico-conjunto-rfb-cgibs-no-7-aprovando-a-versao-1-01-da-nota-tecnica-009-nfs-e-e-a-nota-tecnica-010-da-nfs-e-via",
+    "Publicado o Perguntas e Respostas da NFS-e": "https://www.gov.br/nfse/pt-br/noticias/publicado-o-perguntas-e-respostas-da-nfs-e",
+    "Releases 1, 2 e 3 da Nota Técnica 009 entram em produção em 08 de dezembro": "https://www.gov.br/nfse/pt-br/noticias/releases-1-2-e-3-da-nota-tecnica-009-entram-em-producao-em-07-de-dezembro",
+    "Releases 1, 2 e 3 da Nota Técnica 009 são disponibilizadas em Ambiente de Produção": "https://www.gov.br/nfse/pt-br/noticias/releases-1-2-e-3-em-producao",
+    "SE/CGNFS-e prorroga o prazo para adequação ao novo leiaute do DANFSE": "https://www.gov.br/nfse/pt-br/noticias/se-cgnfs-e-prorroga-o-prazo-para-adequacao-ao-novo-leiaute-do-danfse",
+    "Secretaria Executiva do CGNFS-e participa de homologação de novas funcionalidades da Nota Fiscal de Serviço Eletrônica para a Reforma Tributária": "https://www.gov.br/nfse/pt-br/noticias/secretaria-executiva-do-cgnfs-e-participa-de-homologacao-de-novas-funcionalidades-da-nota-fiscal-de-servico-eletronica-para-a-reforma-tributaria"
+  },
+  "apis": {
+    "https://adn.nfse.gov.br/cnc/consulta/docs/index.html": "https://adn.nfse.gov.br/cnc/consulta/docs/index.html",
+    "https://adn.nfse.gov.br/cnc/docs/index.html": "https://adn.nfse.gov.br/cnc/docs/index.html",
+    "https://adn.nfse.gov.br/cnc/municipio/docs/index.html": "https://adn.nfse.gov.br/cnc/municipio/docs/index.html",
+    "https://adn.nfse.gov.br/contribuintes/docs/index.html": "https://adn.nfse.gov.br/contribuintes/docs/index.html",
+    "https://adn.nfse.gov.br/docs/index.html": "https://adn.nfse.gov.br/docs/index.html",
+    "https://adn.nfse.gov.br/municipios/docs/index.html": "https://adn.nfse.gov.br/municipios/docs/index.html",
+    "https://adn.nfse.gov.br/parametrizacao/docs/index.html": "https://adn.nfse.gov.br/parametrizacao/docs/index.html",
+    "https://adn.nfse.gov.br/v2/docs/index.html": "https://adn.nfse.gov.br/v2/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/cnc/consulta/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/cnc/consulta/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/cnc/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/cnc/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/cnc/municipio/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/cnc/municipio/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/contribuintes/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/contribuintes/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/municipios/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/municipios/docs/index.html",
+    "https://adn.producaorestrita.nfse.gov.br/parametrizacao/docs/index.html": "https://adn.producaorestrita.nfse.gov.br/parametrizacao/docs/index.html",
+    "https://sefin.nfse.gov.br/SefinNacional/docs/index": "https://sefin.nfse.gov.br/SefinNacional/docs/index",
+    "https://sefin.nfse.gov.br/v2/docs/index": "https://sefin.nfse.gov.br/v2/docs/index",
+    "https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index": "https://sefin.producaorestrita.nfse.gov.br/API/SefinNacional/docs/index",
+    "https://www.nfse.gov.br/PainelMunicipal/Login": "https://www.nfse.gov.br/PainelMunicipal/Login",
+    "https://www.producaorestrita.nfse.gov.br/PainelMunicipal/Login": "https://www.producaorestrita.nfse.gov.br/PainelMunicipal/Login"
+  },
   "xsd-v1.01": {
     "CNC_v1.00.xsd": "7032188bb6f137d52b16512583b739a361e6b1434c42cb539a29b8efa32f8321",
     "DPS_v1.01.xsd": "fe45e5250a48e519aba89fc6a472863b8e602ed957778fb64692804933a00d0c",
@@ -90,5 +325,17 @@
     "tiposEventos_v1.01.xsd": "1b32bea21089dc232d78b62d805e9c07382f440d4e0ea2cb3fb6b82ebde68c11",
     "tiposSimples_v1.01.xsd": "0d07f9c607af4df1449d21ccedd8eb1ef30df04f21f9f50f4e2f18a805a762fa",
     "xmldsig-core-schema.xsd": "49848f732663aecb618d72ad6130c5c3240f0a10f3a1a8544b7d48a6c726046f"
+  },
+  "xsd-v1.02": {
+    "CNC_v1.00.xsd": "eec2bfbf7b00e1b098f72d097a2d7a1bb103340ccd760bdfea1d539a5f7b6826",
+    "DPS_v1.02.xsd": "9a63a03fc220eb1859075354fd32e7acd96c0903ee905c5dd0ca928074c25a07",
+    "NFSe_v1.02.xsd": "c0ff9343af22ba9672882eddffa1f0c8a5718da6aa00e644dfbb436088898d90",
+    "evento_v1.02.xsd": "72152f2610bc515d3b7a7ea51def03b2786c09c3c8d57487e7c62493e5de9e38",
+    "pedRegEvento_v1.02.xsd": "4577cd8b7ecfa97cf7feb48b34be9c03c67732895768528cc7d7833f37357a03",
+    "tiposCnc_v1.02.xsd": "9c71b0764f40c4e0265ce4175e31b8f1654880fbd2f5739fc7c2b44981b709f8",
+    "tiposComplexos_v1.02.xsd": "e54883863f2add2dd7e14586cfc56519e2a79422e0d8bca113e962b921effe77",
+    "tiposEventos_v1.02.xsd": "4e9ddebf9b88fc1841bda6658d8fce74a86041609372eb73b2add73bfc20faf0",
+    "tiposSimples_v1.02.xsd": "62b3de90b9678a587b00da737866399157c11368e3a673686d6ea65f275b9a6a",
+    "xmldsig-core-schema.xsd": "8c9792a056aedcadfc95bf16f2d7448a35da40df71533e20aea37d0329980c48"
   }
 }
