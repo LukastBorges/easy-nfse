@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.6.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.5.1...easy-nfse-v1.6.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **eventos:** cancelar NFS-e e pedir cancelamento por análise fiscal ([9f7e35f](https://github.com/LukastBorges/easy-nfse/commit/9f7e35f4622ecd1cc6fefddddade5a2f0cd3e638)), closes [#28](https://github.com/LukastBorges/easy-nfse/issues/28)
+* **eventos:** cancelar NFS-e e pedir cancelamento por análise fiscal (F2) ([4824b14](https://github.com/LukastBorges/easy-nfse/commit/4824b140972d88b1bb84d14542428e7034071e42))
+
+
+### Documentação
+
+* **agents:** número do PR da F2 no plano de eventos ([e985884](https://github.com/LukastBorges/easy-nfse/commit/e985884f433678301a20ed38a2d4d6cc991f56ec))
+* **agents:** registrar o cancelamento e a idempotência dos eventos ([fc7daf2](https://github.com/LukastBorges/easy-nfse/commit/fc7daf2c49be9dcdd664f524fe243e115d7b949c))
+
 ## [1.5.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.5.0...easy-nfse-v1.5.1) (2026-12-14)
 
 
