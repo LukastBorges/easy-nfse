@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.2.0...easy-nfse-v1.3.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **certificado:** ler o CNPJ alfanumérico do e-CNPJ ([b882afa](https://github.com/LukastBorges/easy-nfse/commit/b882afae088dd4622a235c38fa0f78da77245663)), closes [#27](https://github.com/LukastBorges/easy-nfse/issues/27)
+* ler o CNPJ alfanumérico do e-CNPJ (Fase D do leiaute 1.02) ([4179f0f](https://github.com/LukastBorges/easy-nfse/commit/4179f0fd0087b22cee14ea41f59ada5a55431096))
+
 ## [1.2.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.1.1...easy-nfse-v1.2.0) (2026-12-14)
 
 
