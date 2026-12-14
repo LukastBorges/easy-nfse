@@ -82,3 +82,49 @@ def test_testar_conexao(resposta, ok):  # R-VER-3: GET, 400/E2400 também é con
 
     with _cliente(handler) as cli:
         assert cli.testar()[0] is ok
+
+
+# --- CNPJ alfanumérico e chave (R-CNPJ-1/2/4, L8, L9) ---------------------------------
+
+from easy_nfse import util  # noqa: E402
+from easy_nfse.models import Prestador  # noqa: E402
+from easy_nfse import storage  # noqa: E402
+
+
+def test_dv_do_cnpj_alfanumerico_exemplo_oficial():  # R-CNPJ-1 (exemplo da Receita/Serpro)
+    assert util.cnpj_valido("12.ABC.345/01DE-35")
+    assert util.cnpj_valido("12abc34501de35")  # minúsculas e sem máscara
+    assert not util.cnpj_valido("12ABC34501DE36")
+    assert not util.cnpj_valido("12ABC34501DE3A")  # DV é sempre numérico
+
+
+def test_dv_numerico_continua_igual():
+    assert util.cnpj_valido("51.925.143/0001-45")
+    assert not util.cnpj_valido("51.925.143/0001-46")
+    assert not util.cnpj_valido("00000000000000")
+
+
+def test_fmt_doc_nao_confunde_cnpj_alfanumerico_com_cpf():  # R-CNPJ-2
+    assert util.fmt_doc("12ABC34501DE35") == "12.ABC.345/01DE-35"
+    assert util.fmt_doc("51925143000145") == "51.925.143/0001-45"
+    assert util.fmt_doc("52998224725") == "529.982.247-25"
+    assert util.fmt_doc("ABC") == "ABC"
+
+
+def test_doc_preserva_letras():  # L8
+    assert util.doc(" 12.abc.345/01de-35 ") == "12ABC34501DE35"
+    assert storage.chave_prestador(Prestador(documento="12.abc.345/01de-35")) == "CNPJ:12ABC34501DE35"
+    assert storage.chave_prestador(Prestador(documento="12ABC34501DE35")) != storage.chave_prestador(
+        Prestador(documento="1234501DE35"))
+
+
+def test_chave_de_acesso_101_e_102():  # L9
+    assert util.chave_valida("3" * 50)
+    assert util.chave_valida("310620021" + "12ABC34501DE35" + "0" * 22 + "AB9Z" + "7")
+    assert not util.chave_valida("3" * 49)
+    assert not util.chave_valida("31062002A" + "1" * 41)  # letra fora das posições permitidas
+
+
+def test_documento_da_chave():  # R-CHV-2 do plano de eventos
+    assert util.documento_da_chave("3106200" + "2" + "2" + "12ABC34501DE35" + "0" * 27) == "12ABC34501DE35"
+    assert util.documento_da_chave("3106200" + "2" + "1" + "00052998224725" + "0" * 27) == "52998224725"

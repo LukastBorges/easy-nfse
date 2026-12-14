@@ -13,7 +13,7 @@ from lxml import etree
 
 from . import __version__
 from .models import Prestador, Template, Tomador
-from .util import cnpj_valido, cpf_valido, digits, xml_text
+from .util import cnpj_valido, cpf_valido, digits, doc, xml_text
 
 NS = "http://www.sped.fazenda.gov.br/nfse"
 VERSAO = "1.01"
@@ -42,16 +42,16 @@ class DadosEmissao:
 def id_dps(t: Template, serie: str, n_dps: int) -> str:
     p = t.prestador
     tipo = "2" if p.tipo_doc == "CNPJ" else "1"
-    return f"DPS{p.cod_municipio}{tipo}{digits(p.documento).zfill(14)}{int(serie):05d}{n_dps:015d}"
+    return f"DPS{p.cod_municipio}{tipo}{doc(p.documento).zfill(14)}{int(serie):05d}{n_dps:015d}"
 
 
 def validar_prestador(p: Prestador) -> list[str]:
     """Regras do cadastro do prestador (valem para qualquer template que o use)."""
     erros: list[str] = []
-    doc = digits(p.documento)
-    if p.tipo_doc == "CNPJ" and not cnpj_valido(doc):
+    d = doc(p.documento)
+    if p.tipo_doc == "CNPJ" and not cnpj_valido(d):
         erros.append("CNPJ do prestador inválido.")
-    if p.tipo_doc == "CPF" and not cpf_valido(doc):
+    if p.tipo_doc == "CPF" and not cpf_valido(d):
         erros.append("CPF do prestador inválido.")
     if len(digits(p.cod_municipio)) != 7:
         erros.append("Código IBGE do município do prestador (emissor) não informado.")
@@ -63,7 +63,7 @@ def validar_prestador(p: Prestador) -> list[str]:
 def validar_tomador(to: Tomador) -> list[str]:
     """Regras do cadastro do tomador (valem para qualquer template que o use)."""
     erros: list[str] = []
-    dt = digits(to.documento)
+    dt = doc(to.documento)
     if to.tipo_doc == "CNPJ" and not cnpj_valido(dt):
         erros.append("CNPJ do tomador inválido.")
     if to.tipo_doc == "CPF" and not cpf_valido(dt):
@@ -175,7 +175,7 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     _sub(inf, "cLocEmi", p.cod_municipio)
 
     prest = _sub(inf, "prest")
-    _sub(prest, p.tipo_doc, digits(p.documento))
+    _sub(prest, p.tipo_doc, doc(p.documento))
     _opt(prest, "IM", xml_text(p.im))
     _opt(prest, "fone", digits(p.fone))
     _opt(prest, "email", xml_text(p.email))
@@ -194,7 +194,7 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
             else:
                 _sub(toma, "cNaoNIF", to.c_nao_nif)
         else:
-            _sub(toma, to.tipo_doc, digits(to.documento))
+            _sub(toma, to.tipo_doc, doc(to.documento))
         _opt(toma, "IM", xml_text(to.im))
         _sub(toma, "xNome", xml_text(to.nome))
         e = to.endereco

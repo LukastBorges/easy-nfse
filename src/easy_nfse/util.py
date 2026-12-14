@@ -18,6 +18,30 @@ def digits(value: str | None) -> str:
     return re.sub(r"\D", "", value or "")
 
 
+def doc(value: str | None) -> str:
+    """CNPJ/CPF/chave normalizados: só [0-9A-Z], em maiúsculas.
+
+    Use no lugar de `digits` para documentos: o CNPJ alfanumérico (NFS-e desde 10/08/2026) tem letras e a chave de
+    acesso do leiaute 1.02 também pode ter.
+    """
+    return re.sub(r"[^0-9A-Za-z]", "", value or "").upper()
+
+
+# Chave de acesso (50 caracteres, sem o "NFS" do Id): o 1.01 é só numérico; o 1.02 aceita letras na inscrição (CNPJ
+# alfanumérico) e no código aleatório. O padrão do 1.02 também aceita as chaves numéricas do 1.01.
+CHAVE_RE = re.compile(r"[0-9]{9}[0-9A-Z]{14}[0-9]{22}[0-9A-Z]{4}[0-9]")
+
+
+def chave_valida(value: str | None) -> bool:
+    return bool(CHAVE_RE.fullmatch(doc(value)))
+
+
+def documento_da_chave(chave: str) -> str:
+    """CNPJ/CPF do emitente contido na chave: tpInsc na posição 8 (2 = CNPJ), inscrição em 9:23 (CPF com 3 zeros)."""
+    c = doc(chave)
+    return c[9:23] if c[8] == "2" else c[12:23]
+
+
 def strip_accents(value: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFKD", value) if not unicodedata.combining(c))
 
@@ -92,21 +116,27 @@ def fmt_money(value: Decimal | str | None) -> str:
 
 
 def fmt_doc(value: str) -> str:
-    d = digits(value)
-    if len(d) == 14:
+    """Máscara de CNPJ (inclusive alfanumérico: AA.AAA.AAA/AAAA-DV) ou CPF; outro texto volta como veio."""
+    d = doc(value)
+    if re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", d):
         return f"{d[:2]}.{d[2:5]}.{d[5:8]}/{d[8:12]}-{d[12:]}"
-    if len(d) == 11:
+    if re.fullmatch(r"[0-9]{11}", d):
         return f"{d[:3]}.{d[3:6]}.{d[6:9]}-{d[9:]}"
     return value
 
 
 def cnpj_valido(value: str) -> bool:
-    d = digits(value)
-    if len(d) != 14 or d == d[0] * 14:
+    """CNPJ numérico ou alfanumérico (12 caracteres [0-9A-Z] + 2 DV numéricos).
+
+    DV pelo módulo 11 com o valor de cada caractere = ord(c) - 48 (A = 17 ... Z = 42) e pesos 2 a 9 da direita para
+    a esquerda; para CNPJ só numérico dá o mesmo resultado do algoritmo antigo (Receita/Serpro).
+    """
+    d = doc(value)
+    if not re.fullmatch(r"[0-9A-Z]{12}[0-9]{2}", d) or d == d[0] * 14:
         return False
     def dv(base: str) -> str:
         pesos = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2][-len(base):]
-        r = sum(int(a) * b for a, b in zip(base, pesos)) % 11
+        r = sum((ord(a) - 48) * b for a, b in zip(base, pesos)) % 11
         return "0" if r < 2 else str(11 - r)
     return d[12] == dv(d[:12]) and d[13] == dv(d[:13])
 

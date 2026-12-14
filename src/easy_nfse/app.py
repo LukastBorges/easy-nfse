@@ -27,6 +27,7 @@ from .certificado import Certificado, CertificadoError
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
 from .sefin import CONSULTA_PUBLICA, SefinClient, SefinError
 from .util import digits, fmt_doc, fmt_money, parse_money, split_municipio_uf, strip_accents
+from .util import doc as doc_norm
 
 BASE = Path(__file__).parent
 @asynccontextmanager
@@ -153,7 +154,7 @@ def certificado_do_prestador(certs: list[dict], p: Prestador) -> dict | None:
         escolhido = next((c for c in certs if c["id"] == p.certificado_id), None)
         if escolhido:
             return escolhido
-    doc = digits(p.documento)
+    doc = doc_norm(p.documento)
     candidatos = [c for c in certs if c["ok"] and doc and c["documento"] == doc]
     return max(candidatos, key=lambda c: (not c["vencido"], c["validade"]), default=None)
 
@@ -169,7 +170,7 @@ def problema_certificado(certs: list[dict], p: Prestador, cert: dict | None) -> 
         return cert["erro"]
     if cert["vencido"]:
         return f"O certificado de {cert['titular']} está vencido."
-    if cert["documento"] and digits(p.documento) != cert["documento"]:
+    if cert["documento"] and doc_norm(p.documento) != cert["documento"]:
         return (f"O certificado é de {fmt_doc(cert['documento'])}, mas o prestador é "
                 f"{fmt_doc(p.documento)}. A Sefin exige o certificado do emitente (E0718).")
     return ""
@@ -258,7 +259,7 @@ def baixar_xml(cfg: Config):
 
 
 def proximo_numero(cfg: Config, t: Template) -> int:
-    return cfg.numeracao.get(Config.chave_numeracao(cfg.ambiente, digits(t.prestador.documento), cfg.serie), 0) + 1
+    return cfg.numeracao.get(Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie), 0) + 1
 
 
 def get_template_or_404(template_id: str) -> Template:
@@ -464,7 +465,7 @@ def duplicar(template_id: str):
 
 def _normalizar_prestador(p: Prestador) -> None:
     p.cod_municipio, p.municipio = _resolver_municipio(p.cod_municipio, p.municipio)
-    p.documento, p.fone = digits(p.documento), digits(p.fone)
+    p.documento, p.fone = doc_norm(p.documento), digits(p.fone)
 
 
 def _normalizar_tomador(to: Tomador) -> None:
@@ -476,7 +477,7 @@ def _normalizar_tomador(to: Tomador) -> None:
     else:
         e.pais = e.cod_postal = e.cidade = e.estado_prov = ""
         to.c_nao_nif = ""
-        to.documento = digits(to.documento)
+        to.documento = doc_norm(to.documento)
         if e.preenchido() or e.municipio:
             e.cod_municipio, e.municipio = _resolver_municipio(e.cod_municipio, e.municipio)
     to.fone, e.cep = digits(to.fone), digits(e.cep)
@@ -625,7 +626,7 @@ async def _salvar_cadastro(request: Request, cad: dict, atual) -> Response:
     if papel == "prestador":
         cert_id = dados.get("certificado_id", "")
         base["certificado_id"] = cert_id if cert_id in {c.id for c in storage.load_config().certificados} else ""
-        if atual and digits(atual.documento):  # numeração e certificado dependem do documento: não muda
+        if atual and doc_norm(atual.documento):  # numeração e certificado dependem do documento: não muda
             base.update(tipo_doc=atual.tipo_doc, documento=atual.documento)
     try:
         c = cad["modelo"].model_validate(base)
@@ -780,7 +781,7 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
     except (dps.DPSError, CertificadoError) as exc:
         return render(request, "partials/erro.html", t=t, mensagens=getattr(exc, "erros", [str(exc)]))
 
-    chave_num = Config.chave_numeracao(cfg.ambiente, digits(t.prestador.documento), cfg.serie)
+    chave_num = Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie)
     try:
         with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, versao=dps.VERSAO,
                                                   verificar_tls=cfg.verificar_tls) as cli:
@@ -869,13 +870,13 @@ def _data(texto: str) -> date | None:
 
 def _proxima_dps(cfg: Config, emissoes: list[Emissao]) -> dict | None:
     """Próximo nº da DPS do prestador da última nota no ambiente atual (ou do primeiro cadastrado)."""
-    prestadores = {p.id: p for p in storage.list_prestadores() if digits(p.documento)}
+    prestadores = {p.id: p for p in storage.list_prestadores() if doc_norm(p.documento)}
     if not prestadores:
         return None
     ultima = next((e.prestador_id for e in emissoes if e.ambiente == cfg.ambiente and e.prestador_id in prestadores),
                   None)
     p = prestadores[ultima] if ultima else next(iter(prestadores.values()))
-    return {"prestador": p, "outros": len(prestadores) - 1, **_numeracao(cfg, digits(p.documento))}
+    return {"prestador": p, "outros": len(prestadores) - 1, **_numeracao(cfg, doc_norm(p.documento))}
 
 
 def _historico(request: Request, periodo: str = "ano", de: str = "", ate: str = "", **ctx: Any) -> HTMLResponse:
@@ -963,7 +964,7 @@ def _pagina_config(request: Request, cfg: Config | None = None, **ctx):
     docs_cert = {c["documento"] for c in certs if c["documento"]}
     sem_cert = []
     for p in prestadores:
-        d = digits(p.documento)
+        d = doc_norm(p.documento)
         if d and d not in docs_cert and d not in {n["doc"] for n in sem_cert}:
             sem_cert.append({**_numeracao(cfg, d), "nome": p.nome})
     chaves = {c["numeracao"]["chave"] for c in linhas if c["numeracao"]} | {n["chave"] for n in sem_cert}
@@ -1032,7 +1033,7 @@ def excluir_certificado(request: Request, cert_id: str):
 @app.post("/configuracoes/numeracao", response_class=HTMLResponse)
 def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = Form(...)):
     cfg = storage.load_config()
-    if not re.fullmatch(r"[12]\|\d{11,14}\|\d{1,5}", chave) or ultimo < 0:
+    if not re.fullmatch(r"[12]\|[0-9A-Z]{11,14}\|\d{1,5}", chave) or ultimo < 0:
         return _pagina_config(request, cfg, erro="Numeração inválida.")
     cfg.numeracao[chave] = ultimo
     storage.save_config(cfg)

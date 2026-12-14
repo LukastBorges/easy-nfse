@@ -16,7 +16,8 @@ from pathlib import Path
 from pydantic import BaseModel
 
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
-from .util import digits, strip_accents
+from .util import strip_accents
+from .util import doc as doc_norm
 
 
 def pasta_do_usuario() -> Path:
@@ -233,7 +234,7 @@ def _sem_acento(texto: str) -> str:
 
 def chave_prestador(p: Prestador) -> str:
     """Identidade do prestador: tipo + CNPJ/CPF ("" se não houver documento)."""
-    doc = digits(p.documento)
+    doc = doc_norm(p.documento)
     return f"{p.tipo_doc}:{doc}" if doc else ""
 
 
@@ -244,7 +245,7 @@ def chave_tomador(t: Tomador) -> str:
             return f"NIF:{t.documento.strip().upper()}"
         nome = _sem_acento(t.nome)
         return f"NIF-sem:{t.endereco.pais}:{nome}" if nome else ""
-    doc = digits(t.documento)
+    doc = doc_norm(t.documento)
     return f"{t.tipo_doc}:{doc}" if doc else ""
 
 
