@@ -259,12 +259,24 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   issue com o rótulo `nfse-monitor`, contendo o relatório e o que revisar.
 - Ao resolver uma issue dessas: ajuste o código, rode `uv run python scripts/monitor_nfse.py --atualizar` e commite o
   retrato (`chore(monitor): ...`). Não atualize o retrato sem revisar: ele é o registro do que o código já cobre.
-- **NT 009** (leiaute RTC, Anexo VI v1.04): em Produção restrita desde 20/10/2026, ainda não em Produção.
-  O app não emite os grupos afetados (`IBSCBS`, `vDedRed`/`gReeRepRes` → `vAjusteBC`, códigos 99.02–99.04);
+- **NT 009** (leiaute 1.02): em Produção desde 08/12/2026 num endpoint próprio (`https://sefin.nfse.gov.br/v2`, só
+  1.02), em paralelo com `/SefinNacional` (só 1.01, sem data de desligamento). A **Produção restrita aceita só 1.02**
+  desde 07/12/2026 (E1235 para a DPS 1.01 do app). A migração está planejada em `docs/leiaute-102/plano.md` (#27).
+  Até lá, o app não emite os grupos afetados (`IBSCBS`, `vDedRed`/`gReeRepRes` → `vAjusteBC`, códigos 99.02–99.04);
   só **lê** notas de outros emissores, aceitando os dois nomes (`vDedRed`/`vAjusteBC`, `vCalcDR`/`vCalcAjusteBCISSQN`).
-  Quando o novo leiaute chegar à Produção com XSD de versão nova, a DPS (`dps.montar`, `xsd/`) precisará ser revista.
 - Mudança anunciada a acompanhar: **CNPJ alfanumérico**. O XSD v1.01 ainda exige `[0-9]{14}` e o app trata CNPJ como
   dígitos (`util.digits`, `cnpj_valido`); quando o esquema mudar, isso precisará ser revisto.
+
+## Planos em andamento (`docs/`)
+
+- `docs/leiaute-102/plano.md` (#27): leiaute 1.02, IBS/CBS, CNPJ alfanumérico, DANFSe v2.1, monitor e issue #26.
+- `docs/eventos/plano.md` (#28): situação da nota, cancelamento, substituição e sincronização pelo ADN. Depende da
+  Fase A do plano do leiaute 1.02.
+- Antes de implementar uma fase, leia o plano inteiro: as regras têm identificador (`R-…`, `L…`, `D…`) e cada uma
+  precisa de teste que o cite. O texto literal das fontes oficiais está em `pesquisa/` ao lado de cada plano.
+- Ao concluir uma fase, no mesmo PR: atualize a tabela "Situação" do plano (com o número do PR) e traga para este
+  arquivo o que for durável (regra da Sefin, armadilha técnica). Com o plano inteiro concluído, mova-o para
+  `docs/arquivo/` (as pesquisas podem ficar como referência).
 
 ## Convenções de código
 
