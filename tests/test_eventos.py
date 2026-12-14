@@ -7,6 +7,7 @@ import base64
 import datetime as dt
 import gzip
 import threading
+from pathlib import Path
 
 import httpx
 import pytest
@@ -154,7 +155,8 @@ def test_salvar_evento_e_indice(dados):  # D1
     ev = storage.salvar_evento(CHAVE, xml)
     assert ev.tipo == "101101" and ev.c_motivo == "1"
     assert (storage.DATA_DIR / ev.arquivo).read_bytes() == xml
-    assert ev.arquivo.startswith(e.pasta + "/eventos/")
+    assert Path(ev.arquivo).parent == Path(e.pasta) / "eventos"
+    assert "\\" not in ev.arquivo  # o índice guarda o caminho com "/" também no Windows
     storage.salvar_evento(CHAVE, xml)  # repetido (mesmo Id): não duplica
     assert [x.tipo for x in storage.eventos_de(CHAVE)] == ["101101"]
     assert storage.indice_eventos()[CHAVE]["eventos"][0]["id"] == ev.id

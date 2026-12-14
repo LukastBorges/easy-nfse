@@ -467,7 +467,7 @@ def salvar_evento(chave: str, xml: bytes):
         pasta.mkdir(parents=True, exist_ok=True)
         arquivo = pasta / f"{re.sub(r'[^0-9A-Za-z]', '', ev.id) or 'evento'}.xml"
         _write_private(arquivo, xml)
-        ev.arquivo = str(arquivo.relative_to(DATA_DIR))
+        ev.arquivo = arquivo.relative_to(DATA_DIR).as_posix()  # "/" em qualquer sistema: o índice é portável
         indice = _ler_indice()
         _incluir(indice, chave, ev)
         _gravar_indice(indice)
