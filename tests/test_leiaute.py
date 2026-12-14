@@ -458,3 +458,31 @@ def test_chave_invalida_recusada():
     from easy_nfse import importers
     with pytest.raises(importers.ImportacaoError, match="50 caracteres"):
         importers.de_chave("123", lambda c: b"")
+
+
+# --- DANFSe mínimo para nota 1.02 (TA.10) -----------------------------------------------
+
+def _texto_pdf(pdf: bytes) -> str:
+    import io
+
+    import pdfplumber
+    with pdfplumber.open(io.BytesIO(pdf)) as doc_pdf:
+        return " ".join((pg.extract_text() or "") for pg in doc_pdf.pages)
+
+
+def test_danfse_de_nota_102():
+    from easy_nfse import danfse
+    root, _ = dps.montar(exportacao(), emissao())
+    texto = _texto_pdf(danfse.gerar(nfse_102(root, v_fatura="5000.00")))
+    assert CHAVE_102 in texto.replace(" ", "")
+    assert "NFS-e regular" in texto
+    assert "PRÓPRIO TOMADOR" in texto
+    assert "valor da fatura" in texto and "5.000,00" in texto
+
+
+def test_danfse_de_nota_101_continua_igual():
+    from easy_nfse import danfse
+    root, _ = dps.montar(exportacao(), emissao(versao="1.01"))
+    texto = _texto_pdf(danfse.gerar(nfse_102(root, chave="3" * 50).replace(b'versao="1.02"', b'versao="1.01"')))
+    assert "NÃO IDENTIFICADO" in texto  # destinatário: nota 1.01 sem indDest
+    assert "valor do serviço em moeda estrangeira" in texto
