@@ -1,5 +1,14 @@
 # Changelog
 
+## [1.1.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.1.0...easy-nfse-v1.1.1) (2026-12-14)
+
+
+### Documentação
+
+* **agents:** registrar os planos em andamento e o estado da NT 009 ([11ce125](https://github.com/LukastBorges/easy-nfse/commit/11ce125dbd65706dff93d0523e738f59ecc0f691))
+* planos de eventos e do leiaute 1.02 com as pesquisas ([d9218ee](https://github.com/LukastBorges/easy-nfse/commit/d9218ee4f1b1f4238301ea797ee7a1765eb5bccd))
+* planos de eventos e do leiaute 1.02 com as pesquisas ([6b6a433](https://github.com/LukastBorges/easy-nfse/commit/6b6a433273f4b00252395fa973d0cc61f982ac61))
+
 ## [1.1.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.0.0...easy-nfse-v1.1.0) (2026-11-01)
 
 
