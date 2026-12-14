@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.8.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.7.0...easy-nfse-v1.8.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **adn:** sincronizar com o Ambiente Nacional (F4) e liberar a substituição em produção ([dec7450](https://github.com/LukastBorges/easy-nfse/commit/dec7450e1fad982633a83f51712f1dda1965724b))
+
+
+### Correções
+
+* **ui:** selo da situação no rótulo do card, sem cortar o valor ([921aa8f](https://github.com/LukastBorges/easy-nfse/commit/921aa8f894b309d32b7a6cf01a27dc78177a01aa))
+
 ## [1.7.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.6.1...easy-nfse-v1.7.0) (2026-12-14)
 
 
