@@ -1,5 +1,18 @@
 # Changelog
 
+## [1.5.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.5.0...easy-nfse-v1.5.1) (2026-12-14)
+
+
+### Correções
+
+* **monitor:** comparar documentos pelo conteúdo e acompanhar o XSD 1.02 ([80cfcb3](https://github.com/LukastBorges/easy-nfse/commit/80cfcb3cb846b397e2eaf14d3dc53c27a13e06b2))
+* **monitor:** comparar documentos pelo conteúdo e acompanhar o XSD 1.02 ([c02f4b3](https://github.com/LukastBorges/easy-nfse/commit/c02f4b3e92059ba6e8f15b4291c78962ce052268))
+
+
+### Documentação
+
+* **agents:** registrar o novo formato do retrato do monitor ([c67844e](https://github.com/LukastBorges/easy-nfse/commit/c67844e0d6ba2a08c1f67efd7de53d339e3f87a7))
+
 ## [1.5.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.4.0...easy-nfse-v1.5.0) (2026-12-14)
 
 
