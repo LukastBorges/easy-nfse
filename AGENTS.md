@@ -41,7 +41,7 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 | `eventos.py` | Pedido de registro de evento (cancelamento 101101, análise fiscal 101103), leitura de eventos, situação da nota e o que ela admite (cancelar, analisar, substituir), textos das rejeições |
 | `adn.py` | Cliente do ADN Contribuintes: distribuição por NSU (`/DFe/{NSU}`), eventos de uma nota (`/NFSe/{chave}/Eventos`), `PrimeiroNSU` |
 | `sincronizacao.py` | Sincronização com o ADN por NSU (F4): laço por lotes, notas emitidas fora do app (`origem="adn"`) e eventos das notas conhecidas; uma execução por vez, em thread |
-| `danfse.py` | Gera o PDF **DANFSe v2.0** (NT 008/2026) a partir do XML da NFS-e (reportlab) |
+| `danfse.py` | Gera o PDF **DANFSe v2.1** (NT 008 v1.03) a partir do XML da NFS-e dos dois leiautes (reportlab) |
 | `importers/` | `nfse_xml.py` (fiel), `danfse_pdf.py` (heurístico: grade v1/v2 + lista da Consulta Pública), `__init__.py` (campos → Template, ligando aos cadastros) |
 | `dominios.py` | Países ISO2 (`paises.json`, do Anexo A oficial), moedas BACEN, enums lidos do XSD |
 | `estatisticas.py` | Resumo do Histórico por período (este ano, último mês, 6 meses, personalizado): soma só notas de Produção, pela competência, com barras por dia/mês e comparação com o período anterior |
@@ -287,7 +287,14 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   coluna/posição (`danfse_pdf._ler_grade`). Use `extract_words(x_tolerance=1)`. Páginas da Consulta Pública são lidas
   como lista rótulo→valor. Ligaduras "fi/fl" somem em alguns PDFs: `util.norm()` remove "fi"/"fl" dos dois lados.
 - **API de DANFSe oficial foi suspensa (03/08/2026)**: o app gera o PDF localmente (`danfse.py`), página única, A4,
-  com "NFS-e SEM VALIDADE JURÍDICA" quando `tpAmb=2`.
+  com "NFS-e SEM VALIDADE JURÍDICA" quando `tpAmb=2`. É o **DANFSe v2.1** (NT 008 v1.03, texto em
+  gov.br/nfse/.../rtc/nt-008-se-cgnfse-danfse-v1-03.pdf) para as duas versões do leiaute: o bloco IBS/CBS lê o grupo
+  `IBSCBS` que a Sefin calcula na NFS-e (`infNFSe/IBSCBS`: valores, `totCIBS`) e o CST/cClassTrib da DPS (nos dois
+  caminhos); o bloco Simples Nacional sai para todo optante, com "-" até a release 4 trazer `gTribSN`,
+  `vReceitaBrutaSN`, `regApIBSCBSSN` e `cAtvSN`. Informações complementares em uma linha, separadas por " | ", na
+  ordem da NT e com os totais aproximados por último; só o "Inf. Cont." é abreviado no limite de 2000 caracteres.
+  A célula do título de cada bloco não leva o "-" de campo vazio (ele aparecia por cima do título). Rótulo novo no
+  DANFSe → acrescente-o também em `importers/danfse_pdf.ROTULOS_GRADE`, senão a leitura do PDF o toma por valor.
 - Endpoints da Sefin, por **(ambiente, versão do leiaute)** (`sefin.base_sefin`): Produção 1.01
   `https://sefin.nfse.gov.br/SefinNacional`, Produção 1.02 `https://sefin.nfse.gov.br/v2`, Produção restrita
   `https://sefin.producaorestrita.nfse.gov.br/SefinNacional` (base única, **só aceita 1.02**). Corpo:
@@ -356,9 +363,8 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   aceita; a chave devolvida tem letras no código aleatório; importação pela chave e "Testar conexão" funcionam. Uma
   operação interna tributável do Simples (ME/EPP, sem tomador, competência 12/2026) **sem** `IBSCBS` também foi
   aceita: a E0855 do Anexo I 1.02 não está sendo aplicada a esse caso, e o app só manda o grupo na exportação até a
-  obrigação de 01/01/2027 (R-IBS-1 do plano). As
-  fases seguintes (IBS/CBS
-  no template, release 4 do Simples, DANFSe v2.1) estão no plano. O app não emite `vDedRed`/`gReeRepRes` →
+  obrigação de 01/01/2027 (R-IBS-1 do plano). Feitas: IBS/CBS no template (Fase B) e DANFSe v2.1 (Fase E); a
+  release 4 do Simples (Fase C) espera o XSD oficial. O app não emite `vDedRed`/`gReeRepRes` →
   `vAjusteBC` nem códigos 99.02–99.04; só **lê** notas de outros emissores, aceitando os dois nomes
   (`vDedRed`/`vAjusteBC`, `vCalcDR`/`vCalcAjusteBCISSQN`).
 - **CNPJ alfanumérico** (NFS-e desde 10/08/2026; `TSCNPJ = [0-9A-Z]{14}` no 1.02, só números no 1.01): documentos e
