@@ -29,7 +29,7 @@ para o `AGENTS.md`).
 | F3 — substituição | pendente | — |
 | F4 — sincronização pelo ADN | pendente | — |
 | Roteiro do dono (seção 10) | passos 2 e 3 feitos (14/12/2026); análise fiscal, substituição e ADN pendentes | — |
-| Liberação em Produção (D8) | por operação (`LIBERADOS_EM_PRODUCAO`): cancelamento liberado; análise fiscal e substituição travadas | branch `feat/eventos-liberar-cancelamento` |
+| Liberação em Produção (D8) | por operação (`LIBERADOS_EM_PRODUCAO`): cancelamento liberado; análise fiscal e substituição travadas | #47 |
 
 ## 0. Como usar este documento
 
