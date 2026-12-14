@@ -1,0 +1,70 @@
+{% from "_macros.html" import alert, selo_situacao %}
+{# Pedido de cancelamento (101101) ou de cancelamento por análise fiscal (101103), no diálogo #nota
+   (docs/eventos/plano.md, F2). Volta para os detalhes ao concluir. #}
+{% set cancelar = tipo == '101101' %}
+{% set producao = e.ambiente == '1' %}
+<button type="button" class="inline-flex items-center gap-1 text-sm text-rotulo hover:text-texto"
+        hx-get="/emissoes/{{ e.chave_acesso }}/detalhes" hx-target="#nota-conteudo">{{ icone('arrow-left', 'size-4') }}Detalhes da nota</button>
+
+<div class="mt-3 flex flex-wrap items-start justify-between gap-3">
+  <div>
+    <h3 class="font-display text-xl leading-tight font-semibold text-texto">{{ 'Cancelar NFS-e' if cancelar else 'Pedir cancelamento por análise fiscal' }}</h3>
+    <div class="mt-1 text-sm text-rotulo">NFS-e {{ e.numero_nfse or 'sem número' }} · {{ e.valor|money }}{% if e.tomador %} · {{ e.tomador }}{% endif %}</div>
+  </div>
+  <div class="mt-1">{{ selo_situacao(e, situacao) }}</div>
+</div>
+
+<p class="mt-4 text-sm text-texto-2">
+  {% if cancelar %}A nota fica cancelada para todos (você, o tomador e a prefeitura). Não é possível desfazer: para corrigir algo, prefira substituir a nota.
+  {% else %}A prefeitura analisa o pedido e decide se cancela a nota. Até a resposta, a nota continua válida.{% endif %}
+</p>
+
+{% if aviso %}<div class="mt-4">{{ alert('warn', '', [aviso]) }}</div>{% endif %}
+{% if erros %}<div class="mt-4">{{ alert('error', titulo_erro, erros) }}</div>{% endif %}
+{% if oferecer_analise %}
+<div class="mt-3 flex justify-end">
+  <button type="button" class="btn-ghost" hx-get="/emissoes/{{ e.chave_acesso }}/cancelar?tipo=101103" hx-target="#nota-conteudo"
+          hx-include="#evento-form [name=c_motivo]:checked, #evento-form [name=x_motivo]">{{ icone('gavel') }}Pedir cancelamento por análise fiscal</button>
+</div>
+{% endif %}
+
+{% if not permitido %}
+<div class="mt-4">{{ alert('info', 'Este pedido não está disponível', [bloqueio]) }}</div>
+{% else %}
+{% set opcao = 'flex cursor-pointer items-center gap-3 rounded-xl border border-borda bg-vidro px-3.5 py-2.5 text-sm text-texto transition-colors has-[:checked]:border-mostarda/60 has-[:checked]:bg-mostarda/10 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-mostarda' %}
+{% set ponto = 'grid size-4 shrink-0 place-items-center rounded-full border-[1.5px] border-borda after:size-2 after:rounded-full after:bg-mostarda after:opacity-0 peer-checked:border-mostarda peer-checked:after:opacity-100' %}
+<form id="evento-form" class="mt-5 grid gap-5" hx-post="/emissoes/{{ e.chave_acesso }}/cancelar" hx-target="#nota-conteudo"
+      hx-disabled-elt="find button[type=submit]"
+      hx-confirm="{{ 'Cancelar esta NFS-e? Não é possível desfazer.' if cancelar else 'Enviar o pedido de cancelamento por análise fiscal à prefeitura?' }}"
+      data-confirm-titulo="{{ ('Cancelar NFS-e em PRODUÇÃO' if producao else 'Cancelar NFS-e') if cancelar else 'Pedir análise fiscal' }}"
+      data-confirm-acao="{{ 'Cancelar a nota' if cancelar else 'Enviar pedido' }}"
+      {% if cancelar and producao %}data-confirm-perigo{% endif %}>
+  <input type="hidden" name="tipo" value="{{ tipo }}">
+  <fieldset>
+    <legend class="label">Motivo</legend>
+    <div class="grid gap-2 sm:grid-cols-3">
+      {% for valor, nome in motivos.items() %}
+      <label class="{{ opcao }}">
+        <input type="radio" name="c_motivo" value="{{ valor }}" class="peer sr-only" required {{ 'checked' if c_motivo == valor }}>
+        <span class="{{ ponto }}" aria-hidden="true"></span>{{ nome }}
+      </label>
+      {% endfor %}
+    </div>
+  </fieldset>
+  <div>
+    <label class="label" for="x_motivo">Descreva o motivo</label>
+    <textarea class="input min-h-24" id="x_motivo" name="x_motivo" required maxlength="1000" data-motivo
+              placeholder="Ex.: valor digitado errado na emissão">{{ x_motivo }}</textarea>
+    <p class="hint" data-motivo-contagem>De 15 a 255 caracteres. Vai para a Sefin e fica no registro da nota.</p>
+  </div>
+  {% if producao %}<div>{{ alert('warn', 'Nota de Produção', ['O pedido vale para a nota real, com validade fiscal.']) }}</div>{% endif %}
+  <div class="flex flex-wrap items-center justify-end gap-3">
+    <button type="button" class="btn-ghost" hx-get="/emissoes/{{ e.chave_acesso }}/detalhes" hx-target="#nota-conteudo">Voltar</button>
+    <button type="submit" class="btn-primary">
+      <span class="htmx-indicator">{{ icone('loader-2', 'size-4 animate-spin') }}</span>
+      <span class="htmx-hide-on-request inline-flex">{{ icone('ban' if cancelar else 'gavel') }}</span>
+      {%- if incerto %}Tentar de novo{% elif cancelar %}Cancelar nota{% else %}Enviar pedido{% endif -%}
+    </button>
+  </div>
+</form>
+{% endif %}

@@ -1045,7 +1045,187 @@ def _detalhes(request: Request, e: Emissao, **ctx: Any) -> HTMLResponse:
     substituta = storage.find_emissao(s.ch_substituta) if s.ch_substituta else None
     original = storage.find_emissao(e.chave_substituida) if e.chave_substituida else None
     return render(request, "partials/nota_detalhes.html", e=e, eventos=evs, situacao=s,
-                  atualizado_em=item.get("atualizado_em", ""), substituta=substituta, original=original, **ctx)
+                  atualizado_em=item.get("atualizado_em", ""), substituta=substituta, original=original,
+                  acoes=acoes_da_nota(storage.load_config(), e, s), **ctx)
+
+
+# --------------------------------------------------------------------------------------
+# cancelamento e análise fiscal (docs/eventos/plano.md, F2)
+# --------------------------------------------------------------------------------------
+
+ATUALIZAR_ANTES = timedelta(minutes=10)  # R-CAN-3: eventos consultados há mais tempo são atualizados antes do pedido
+BLOQUEIO_PRODUCAO = "O cancelamento em Produção será liberado depois de testado em Produção restrita."
+EVENTO_JA_EXISTE = {"E0840", "E0848", "E0802"}  # R-CAN-6: confira na Sefin, nunca pelo texto da mensagem
+
+
+class EnvioIncerto(Exception):
+    """O pedido pode ter chegado à Sefin, mas não houve resposta e o evento não foi encontrado (R-CAN-6)."""
+
+
+def _versao_evento(e: Emissao) -> str:
+    return "1.02" if e.ambiente == "2" else e.versao_leiaute  # R-PED-1: a restrita só aceita pedido 1.02
+
+
+def permissao_evento(e: Emissao, tipo: str, s: eventos.Situacao) -> tuple[bool, str]:
+    """Se a nota admite o pedido pelos eventos conhecidos (R-CAN-2/4, R-ANA-1) e pela liberação em Produção (D8)."""
+    if e.ambiente == "1" and not eventos.LIBERADO_EM_PRODUCAO:
+        return False, BLOQUEIO_PRODUCAO
+    return (eventos.pode_cancelar if tipo == "101101" else eventos.pode_pedir_analise)(s)
+
+
+def acoes_da_nota(cfg: Config, e: Emissao, s: eventos.Situacao) -> dict:
+    """Botões do diálogo da nota: cancelar (habilitado ou com o motivo) e, quando o cancelamento direto está
+    bloqueado por algo que ainda permite, a análise fiscal (R-ANA-2)."""
+    doc = documento_da_chave(e.chave_acesso)
+    cert = certificado_para_evento(info_certificados(cfg), doc) if doc else None
+    cancelar, analise = permissao_evento(e, "101101", s), permissao_evento(e, "101103", s)
+    return {
+        "mostrar": s.estado not in ("cancelada", "substituida"),
+        "cancelar": cancelar,
+        "analise": not cancelar[0] and analise[0],
+        "sem_certificado": "" if cert else (f"Adicione o certificado de {fmt_doc(doc)} em Configurações para "
+                                            "registrar eventos desta nota."),
+    }
+
+
+def _evento_registrado(e: Emissao, tipo: str, xml: bytes | None, c_motivo: str = "",
+                       x_motivo: str = "") -> eventos.EventoLido:
+    """R-CAN-7: grava o evento devolvido e apaga o DANFSe guardado. Sem XML legível, registra um provisório
+    (R-SIT-5), trocado pelo real na próxima atualização."""
+    ev = None
+    if xml:
+        try:
+            ev = storage.salvar_evento(e.chave_acesso, xml)
+        except (eventos.EventoError, ValueError) as exc:
+            log.warning("evento aceito pela Sefin, mas ilegível (%s): registrando provisório", exc)
+    if ev is None:
+        ev = storage.registrar_provisorio(e.chave_acesso, tipo, c_motivo=c_motivo,
+                                          x_motivo=eventos.normalizar_motivo(x_motivo) if x_motivo else "")
+    storage.invalidar_danfse(e)
+    return ev
+
+
+def _evento_existente(cli: SefinClient, chave: str, tipo: str) -> bytes | None:
+    try:
+        return cli.consultar_evento(chave, tipo, 1)
+    except (SefinError, httpx.HTTPError) as exc:
+        log.info("não consegui conferir o evento %s da nota %s: %s", tipo, chave, exc)
+        return None
+
+
+def registrar_evento_da_nota(cfg: Config, e: Emissao, tipo: str, c_motivo: str, x_motivo: str) -> eventos.EventoLido:
+    """Cancelamento (101101) ou análise fiscal (101103) de uma nota, na Sefin que a gerou (D3), com o certificado
+    do documento da chave (D4). Levanta EventoError (recusa local), CertificadoError, SefinError ou EnvioIncerto."""
+    chave = e.chave_acesso
+    ok, motivo = permissao_evento(e, tipo, eventos.situacao(storage.eventos_de(chave)))
+    if not ok:
+        raise eventos.EventoError([motivo])
+    doc = documento_da_chave(chave)
+    info = certificado_para_evento(info_certificados(cfg), doc)
+    if not info:
+        raise CertificadoError(f"Adicione o certificado de {fmt_doc(doc)} em Configurações para registrar eventos "
+                               "desta nota.")
+    versao = _versao_evento(e)
+    root, ident = eventos.montar_pedido(chave, tipo, doc, e.ambiente, c_motivo, x_motivo, versao=versao)
+    cert = abrir_certificado(cfg, info["id"])
+    xml = dps.serializar(cert.assinar(root, ident))
+    storage.salvar_pedido(chave, ident, xml)
+    with criar_sefin(cert, e.ambiente, versao=versao, verificar_tls=cfg.verificar_tls) as cli:
+        try:
+            res = cli.registrar_evento(chave, xml)
+        except httpx.HTTPError as exc:  # R-CAN-6: o pedido pode ter chegado; confira antes de oferecer outra tentativa
+            log.info("sem resposta da Sefin ao pedido %s: %s", ident, exc)
+            if existente := _evento_existente(cli, chave, tipo):
+                return _evento_registrado(e, tipo, existente)
+            raise EnvioIncerto(f"Não houve resposta da Sefin ({type(exc).__name__}) e o evento não foi encontrado. "
+                               "Tente de novo: se a Sefin já tiver registrado, o app reconhece.") from exc
+        except SefinError as exc:
+            if exc.codigos & EVENTO_JA_EXISTE and (existente := _evento_existente(cli, chave, tipo)):
+                return _evento_registrado(e, tipo, existente)
+            raise
+    return _evento_registrado(e, tipo, res.evento_xml, c_motivo, x_motivo)
+
+
+def _desatualizado(atualizado_em: str) -> bool:
+    try:
+        quando = datetime.fromisoformat(atualizado_em)
+    except ValueError:
+        return True
+    if quando.tzinfo is None:
+        quando = quando.astimezone()
+    return datetime.now(timezone.utc) - quando > ATUALIZAR_ANTES
+
+
+def _form_evento(request: Request, e: Emissao, tipo: str, **ctx: Any) -> HTMLResponse:
+    s = eventos.situacao(storage.eventos_de(e.chave_acesso))
+    permitido, bloqueio = permissao_evento(e, tipo, s)
+    return render(request, "partials/nota_evento.html", e=e, tipo=tipo, situacao=s, permitido=permitido,
+                  bloqueio=bloqueio, motivos=eventos.MOTIVOS, **ctx)
+
+
+@app.get("/emissoes/{chave}/cancelar", response_class=HTMLResponse)
+def nota_cancelar_form(request: Request, chave: str, tipo: str = "101101", c_motivo: str = "", x_motivo: str = ""):
+    if tipo not in eventos.PEDIDOS:
+        raise HTTPException(404)
+    e = _emissao_ou_404(chave)
+    aviso, atualizou = "", False
+    if _desatualizado(storage.indice_eventos().get(e.chave_acesso, {}).get("atualizado_em", "")):  # R-CAN-3
+        try:
+            with _emissao_em_andamento():
+                atualizar_eventos(storage.load_config(), e)
+            atualizou = True
+        except (CertificadoError, SefinError, httpx.HTTPError) as exc:
+            log.info("situação da nota %s não atualizada antes do pedido: %s", e.chave_acesso, exc)
+            aviso = ("Não consegui conferir a situação da nota agora; ela pode estar desatualizada. A Sefin confere "
+                     "de novo ao receber o pedido.")
+    resp = _form_evento(request, e, tipo, aviso=aviso, c_motivo=c_motivo, x_motivo=x_motivo)
+    if atualizou:
+        resp.headers["HX-Trigger"] = json.dumps({"nota-atualizada": {"chave": e.chave_acesso}})
+    return resp
+
+
+@app.post("/emissoes/{chave}/cancelar", response_class=HTMLResponse)
+def nota_cancelar(request: Request, chave: str, tipo: str = Form("101101"), c_motivo: str = Form(""),
+                  x_motivo: str = Form("")):
+    if tipo not in eventos.PEDIDOS:
+        raise HTTPException(400)
+    e = _emissao_ou_404(chave)
+    cfg = storage.load_config()
+    digitado = {"c_motivo": c_motivo, "x_motivo": x_motivo}
+    with _emissao_em_andamento():  # D6
+        try:
+            ev = registrar_evento_da_nota(cfg, e, tipo, c_motivo, x_motivo)
+        except eventos.EventoError as exc:
+            return _form_evento(request, e, tipo, erros=exc.erros, titulo_erro="Confira o pedido", **digitado)
+        except CertificadoError as exc:
+            return _form_evento(request, e, tipo, erros=[str(exc)], titulo_erro="Certificado", **digitado)
+        except EnvioIncerto as exc:
+            return _form_evento(request, e, tipo, erros=[str(exc)], incerto=True,
+                                titulo_erro="Não sei se a Sefin recebeu o pedido", **digitado)
+        except SefinError as exc:
+            codigos = exc.codigos
+            textos = eventos.explicar(codigos, documento_da_chave(e.chave_acesso))
+            if codigos & EVENTO_JA_EXISTE:  # R-CAN-6: o evento não é deste tipo; descubra qual é
+                try:
+                    atualizar_eventos(cfg, e)
+                    _, motivo = permissao_evento(e, tipo, eventos.situacao(storage.eventos_de(e.chave_acesso)))
+                    if motivo:
+                        textos.append(motivo)
+                except (CertificadoError, SefinError, httpx.HTTPError) as erro:
+                    log.info("situação não atualizada depois da recusa: %s", erro)
+            return _form_evento(request, e, tipo, erros=textos + [f"Sefin: {m}" for m in exc.mensagens],
+                                titulo_erro="A Sefin recusou o pedido",
+                                oferecer_analise=tipo == "101101" and bool(codigos & eventos.ANALISE_COMO_SAIDA),
+                                **digitado)
+    if tipo == "101101":
+        ok = "Nota cancelada."
+    else:
+        ok = "Pedido de cancelamento por análise fiscal enviado. A prefeitura decide; até lá a nota continua válida."
+    if ev.provisorio:
+        ok += " A Sefin aceitou o pedido; o registro completo aparece na próxima atualização da situação."
+    resp = _detalhes(request, e, ok=ok)
+    resp.headers["HX-Trigger"] = json.dumps({"nota-atualizada": {"chave": e.chave_acesso}})
+    return resp
 
 
 @app.get("/emissoes/{chave}/detalhes", response_class=HTMLResponse)

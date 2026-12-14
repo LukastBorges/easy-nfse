@@ -323,6 +323,25 @@ document.addEventListener("click", (e) => {
 document.getElementById("nota")?.addEventListener("click", (e) => {
   if (e.target.id === "nota") e.target.close(); // clique no fundo fecha
 });
+// Descrição do motivo de um evento ([data-motivo]): conta os caracteres como a Sefin vai contar, depois da mesma
+// normalização do servidor (eventos.normalizar_motivo, R-PED-11). É só prévia: quem decide é o servidor.
+function contarMotivo(campo) {
+  const aviso = campo.parentElement.querySelector("[data-motivo-contagem]");
+  if (!aviso) return;
+  const trocas = { "“": '"', "”": '"', "‘": "'", "’": "'", "–": "-", "—": "-", "…": "..." };
+  const texto = campo.value.normalize("NFC").replace(/[“”‘’–—…]/g, (c) => trocas[c]).replace(/\s+/g, " ").trim();
+  const fora = [...new Set([...texto].filter((c) => c.codePointAt(0) < 0x20 || c.codePointAt(0) > 0xff))];
+  let msg = `${texto.length} de 15 a 255 caracteres.`;
+  if (fora.length) msg += ` A Sefin não aceita: ${fora.join(" ")}`;
+  const ruim = fora.length > 0 || (texto.length > 0 && texto.length < 15) || texto.length > 255;
+  aviso.textContent = texto.length || fora.length ? msg : "De 15 a 255 caracteres. Vai para a Sefin e fica no registro da nota.";
+  aviso.classList.toggle("text-perigo", ruim);
+}
+document.addEventListener("input", (e) => {
+  if (e.target.matches && e.target.matches("[data-motivo]")) contarMotivo(e.target);
+});
+document.body.addEventListener("htmx:afterSwap", () => document.querySelectorAll("[data-motivo]").forEach(contarMotivo));
+
 // A situação de uma nota mudou (HX-Trigger "nota-atualizada"): recarrega a lista e o resumo, se a página os tiver.
 document.body.addEventListener("nota-atualizada", () => {
   for (const alvo of ["#lista-emissoes", "#resumo"]) {

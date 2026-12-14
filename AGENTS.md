@@ -192,6 +192,14 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   `danfse.pdf` guardado é apagado quando os eventos mudam (`storage.invalidar_danfse`) e refeito no próximo download.
   A substituta traz "NFS-e Subst.: <chave>" depois de "Inf. Cont.:". O texto girado não sai inteiro no
   `extract_text` do pdfplumber: nos testes, junte `page.chars`.
+- **Cancelamento e análise fiscal** (F2): `GET/POST /emissoes/{chave}/cancelar?tipo=101101|101103` troca o conteúdo
+  do diálogo `#nota`; o GET atualiza os eventos antes se a última consulta tem mais de 10 min (R-CAN-3). A permissão é
+  `app.permissao_evento` (D8 + matriz do Anexo II) e é conferida **de novo na rota**, não só no botão. O envio
+  (`app.registrar_evento_da_nota`) guarda o pedido `PRE….xml` ao lado dos eventos e nunca reenvia às cegas: sem
+  resposta (timeout) ou com E0840/E0848/E0802, consulta `GET …/eventos/<tipo>/1` e, achando o evento do mesmo tipo,
+  trata como sucesso (R-CAN-6); a decisão nunca sai do texto da rejeição. Aceito sem XML legível vira evento
+  provisório. O contador da descrição (`[data-motivo]` no `app.js`) repete a normalização de
+  `eventos.normalizar_motivo`: mudou uma, mude a outra.
 
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 
