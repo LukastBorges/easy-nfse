@@ -1,0 +1,66 @@
+{% from "_macros.html" import alert %}
+{# Sincronização com o ADN (docs/eventos/plano.md, F4). Enquanto roda, consulta /adn/estado a cada 2 s e se troca. #}
+{% set est = adn_estado %}
+<div id="adn" class="mt-4 grid gap-3"
+     {% if est.rodando %}hx-get="/adn/estado" hx-trigger="every 2s" hx-swap="outerHTML"{% endif %}>
+  {% if adn_erro %}{{ alert('error', '', [adn_erro]) }}{% endif %}
+  {% if est.documento %}
+    {% set resumo = est.notas_novas ~ ' nota' ~ ('s' if est.notas_novas != 1) ~ ' nova' ~ ('s' if est.notas_novas != 1) ~ ', '
+                    ~ est.eventos_novos ~ ' evento' ~ ('s' if est.eventos_novos != 1) ~ ' novo' ~ ('s' if est.eventos_novos != 1)
+                    ~ (', ' ~ est.ignorados ~ ' documento' ~ ('s' if est.ignorados != 1) ~ ' sem relação com as suas notas' if est.ignorados else '') ~ '.' %}
+    {% if est.rodando %}
+    <div class="flex items-center gap-3 rounded-2xl border border-borda bg-vidro p-4 text-sm text-texto">
+      {{ icone('loader-2', 'size-5 shrink-0 animate-spin text-rotulo') }}
+      <p>Sincronizando {{ est.documento|doc }}… {{ est.lotes }} lote{{ 's' if est.lotes != 1 }} até agora: {{ resumo }}</p>
+    </div>
+    {% elif est.erro %}
+    {{ alert('error', 'A sincronização de ' ~ (est.documento|doc) ~ ' parou', [est.erro, 'O que já foi trazido ficou salvo; a próxima sincronização continua de onde parou.']) }}
+    {% elif est.aviso %}
+    {{ alert('warn', 'Sincronização de ' ~ (est.documento|doc), [est.aviso, resumo]) }}
+    {% else %}
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-2xl border border-sucesso/40 bg-sucesso/10 p-4 text-sm text-texto">
+      {{ icone('circle-check', 'size-5 shrink-0 text-sucesso') }}
+      <p class="min-w-0 flex-1">Sincronização de {{ est.documento|doc }} concluída: {{ resumo }}</p>
+      {% if est.notas_novas or est.eventos_novos %}<a href="/historico" class="font-medium text-acento hover:underline">Ver o Histórico</a>{% endif %}
+    </div>
+    {% endif %}
+  {% endif %}
+
+  {% if adn_linhas %}
+  <ul class="grid gap-3">
+    {% for l in adn_linhas %}
+    {% set primeira = l.nsu is none %}
+    <li class="card grid gap-4 p-5 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+      <div class="min-w-0">
+        <p class="truncate font-display text-base font-semibold text-texto" title="{{ l.titular }}">{{ l.titular or (l.documento|doc) }}</p>
+        <p class="mt-0.5 text-sm text-rotulo tabular-nums">{{ l.documento|doc }}</p>
+        <p class="mt-1 text-xs text-rotulo">
+          {%- if primeira %}Ainda não sincronizado neste ambiente.
+          {%- else %}Último NSU {{ l.nsu }}{% if l.sincronizado_em %} · sincronizado em {{ l.sincronizado_em[8:10] }}/{{ l.sincronizado_em[5:7] }}/{{ l.sincronizado_em[:4] }} às {{ l.sincronizado_em[11:16] }}{% endif %}{% endif -%}
+        </p>
+      </div>
+      <form class="flex flex-wrap items-end gap-3" hx-post="/adn/sincronizar" hx-target="#adn" hx-swap="outerHTML" hx-disabled-elt="find button">
+        <input type="hidden" name="certificado_id" value="{{ l.id }}">
+        {% if primeira %}
+        <fieldset class="grid gap-1.5 text-sm text-texto">
+          <legend class="label">Trazer documentos</legend>
+          <label class="flex items-center gap-2">
+            <input type="radio" name="inicio" value="data" checked>
+            <span>A partir de</span>
+            <input class="input w-auto py-1.5" type="date" name="data" value="{{ inicio_padrao.isoformat() }}" aria-label="Data de início">
+          </label>
+          <label class="flex items-center gap-2"><input type="radio" name="inicio" value="inicio"><span>Desde o início</span></label>
+        </fieldset>
+        {% endif %}
+        <button class="btn-ghost" {{ 'disabled' if est.rodando }}>
+          <span class="htmx-indicator">{{ icone('loader-2', 'size-4 animate-spin') }}</span>
+          <span class="htmx-hide-on-request inline-flex">{{ icone('refresh') }}</span>Sincronizar
+        </button>
+      </form>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="text-sm text-rotulo">Adicione um certificado válido acima para sincronizar.</p>
+  {% endif %}
+</div>

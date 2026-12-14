@@ -209,4 +209,12 @@
       Alternativa: deixe a senha vazia e defina a variável de ambiente <code class="text-texto-2">EASY_NFSE_CERT_SENHA</code>.</span></p>
   </div>
 </section>
+
+<section class="pousa mt-10 min-w-0">
+  <h2 class="flex items-center gap-2 text-xl font-semibold text-texto">Ambiente Nacional</h2>
+  <p class="mt-1 max-w-[80ch] text-sm text-rotulo">Traz para o Histórico as notas que cada CNPJ ou CPF emitiu fora do app
+    (Emissor Web, outros sistemas) e os cancelamentos e substituições das notas, pela distribuição do Ambiente Nacional.
+    Vale para o ambiente atual ({{ 'Produção' if cfg.ambiente == '1' else 'Produção restrita' }}). Notas recebidas como tomador não entram.</p>
+  {% include "partials/adn.html" %}
+</section>
 {% endblock %}
