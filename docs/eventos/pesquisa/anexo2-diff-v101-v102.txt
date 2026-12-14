@@ -1,0 +1,154 @@
+===== matriz
+-- (11, 'H')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Prestador / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Prestador / ', 'V', '')
+-- (11, 'I')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Prestador / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Prestador / ', 'V', '')
+-- (12, 'H')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Tomador / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Tomador / ', 'V', '')
+-- (12, 'I')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Tomador / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Tomador / ', 'V', '')
+-- (13, 'H')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Intermediário / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Intermediário / ', 'V', '')
+-- (13, 'I')
+   v1.01: ('Manifestação de NFS-e - Confirmação do Intermediário / ', 'X', '')
+   v1.02: ('Manifestação de NFS-e - Confirmação do Intermediário / ', 'V', '')
+===== leiaute
+-- ('evento/', 'versao')
+   v1.01: A | C | 1-1 | 1-4V2 | Versão do leiaute do evento. | -
+   v1.02: A | C | 1-1 | 1-4V2 | Versão do leiaute do evento | -
+-- ('evento/infEvento/', 'dhProc')
+   v1.01: E | D | 1-1 | - | Data/Hora do registro do evento. Data e hora no formato UTC (Universal Coordinated Time): AAAA-MM-DDThh:mm:ssTZD | -
+   v1.02: E | D | 1-1 | - | Data/Hora do registro do evento. Data e hora no formato UTC (Universal Coordinated Time): AAAA-MM-DDThh:mm:ssTZD" | -
+-- ('evento/infEvento/', 'emitRepres')
+   v1.01: None
+   v1.02: G | - | 0-1 | - | Grupo de informações exclusivas referentes a emissões por representação do emitente da NFS-e referenciada | -
+-- ('evento/infEvento/', 'verAplic')
+   v1.01: E | C | 1-1 | 1-20 | Versão do aplicativo que gerou o evento. | -
+   v1.02: E | C | 1-1 | 1-20 | Versão do aplicativo que gerou o pedido do evento. | -
+-- ('evento/infEvento/emitRepres/', 'CNPJ')
+   v1.01: None
+   v1.02: E | C | 1-1 | 14 | Número da inscrição federal (CNPJ) do representante do emitente da NFS-e. | Campo preenchido quando o representante do emitente da NFS-e referenciada for pessoa jurídica.
+-- ('evento/infEvento/emitRepres/', 'CPF')
+   v1.01: None
+   v1.02: E | C | 1-1 | 11 | Número da inscrição federal (CPF) do representante do emitente da NFS-e. | Campo preenchido quando o representante do emitente da NFS-e referenciada for pessoa física.
+-- ('evento/infEvento/emitRepres/', 'indReprentacao')
+   v1.01: None
+   v1.02: E | N | 1-1 | 1 | Indicador da representação do emitente da NFS-e referenciada: 1 - Emissão por Representante Legal; 2 - Emissão por CNPJ Raiz; 3 - Emissão por Procurador; | 
+-- ('evento/pedRegEvento/', 'versao')
+   v1.01: A | C | 1-1 | 1-4V2 | Versão do leiaute do pedido de registro do evento. | -
+   v1.02: A | C | 1-1 | 1-4V2 | Versão do leiaute do pedido de registro do evento | -
+-- ('evento/pedRegEvento/infPedReg/', 'CNPJAutor')
+   v1.01: CE | N | 1-1 | 14 | Número de inscrição federal (CNPJ) do autor do evento. CNPJ do autor do evento (parte interessada ou pessoa que figure na NFS-e. O autor do evento não é o procurador). | Em eventos onde o autor é o fisco, o campo deverá ser preenchido com o CNPJ da prefeitura.
+   v1.02: CE | N | 1-1 | 14 | Número de inscrição federal (CNPJ) do autor do evento. CNPJ do autor do evento (parte interessada ou pessoa que figure na NFS-e. O autor do evento não é o procurador)" | Em eventos onde o autor é o fisco, o campo deverá ser preenchido com o CNPJ da prefeitura.
+-- ('evento/pedRegEvento/infPedReg/', 'chNFSe')
+   v1.01: CE | N | 1-1 | 50 | Identificador da NFS-e à qual o evento será vinculado. | -
+   v1.02: CE | N | 1-1 | 50 | Identificador da NFS-e a qual o evento será vinculada. | -
+-- ('evento/pedRegEvento/infPedReg/202201/', 'xDesc')
+   v1.01: None
+   v1.02: E | C | 1-1 | 5-60 | Descrição do evento: Manifestação de NFS-e - Confirmação do Prestador | -
+-- ('evento/pedRegEvento/infPedReg/e202201/', 'xDesc')
+   v1.01: E | C | 1-1 | 5-60 | Descrição do evento: Manifestação de NFS-e - Confirmação do Prestador | -
+   v1.02: None
+===== rn
+-- E0714 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: A assinatura do Pedido de Registro de Evento deve ser válida. || Obrig. || Rej. || Arquivo enviado com erro na assinatura. || N1 || V || V || X || V || -
+-- E0715 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: Certificado Digital da assintura inválido: - Validade do Certificado (data início e data fim); - Verifica a Cadeia de Certificação; - Certificado do Transmissor revogado; - LCR indisponível ou inválida. || Obrig. || Rej. || Certificado Digital da assinatura inválido. || N1 || V || V || X || V || -
+-- E0716 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: Certificado Digital da assinatura fora do padrão estabelecido pelo projeto NFS-e: - Versão diferente de 3; - Se informado, Basic Constraint deve ser true (não pode ser Certificado de AC); - KeyUsage não define 'Assinatura Digital' e 'Não Recusa'; - Falta a extensão de CNPJ (OtherName - OID=2.16.76.1.3.3) ou CPF (OtherName - OID=2.16.76.1.3.1); - Certificado Raiz difere da 'ICP-Brasil'. || Obrig. || Rej. || Certificado Digital fora do padrão estabelecido. || N1 || V || V || X || V || -
+-- E0717 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: É obrigatória a existência da assinatura do Pedido de Registro de Evento quando for enviado para Web Service. || Obrig. || Rej. || A assinatura é obrigatória quando for enviado para o Web Service. || N1 || V || V || X || V || -
+-- E0802 @evento/infEvento/id
+   v1.01: O id do evento gerado já existe no ADN. || Obrig. || Rej. || Já existe um documento fiscal eletrônico identificado com este id no Sistema Nacional NFS-e. || N || V || V || X || X || -
+   v1.02: O id do evento gerado já existe no ADN. || Obrig. || Rej. || Já existe um documento fiscal eletrônico identificado com este id no Sistema Nacional NFS-e. || N1 || V || V || X || X || -
+-- E0812 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: A assinatura deve ser feita com o certificado digital do autor do pedido de registro de evento ou, quando for diferente, deve existir uma representação válida de acordo com as regras e situações abaixo: Regras: a) Validar CNPJ BASE - Uma matriz pode representar uma filial e vice-versa. A validação ocorre pela comparação do CNPJ base (8 primeiras posições). Sendo igual, a representação é válida; b) Validar ENQUADRAMENTO NO MEI (autor do pedido de registro de evento for PJ) - Sendo uma PF quem assina o pedido de registro de evento e sendo o autor do pedido de registro de evento uma PJ enquadrada como MEI (validação no sistema do Simples Nacional), com o mesmo CPF da assinatura, a representação é válida; c) Validar PROCURAÇÃO - Sendo o assinador do pedido de registro de evento uma PF ou uma PJ, se existir uma representação ativa no sistema de procurações para o autor informado, a representação é válida; d)Validar REPRESENTANTE LEGAL do CNPJ - Sendo o autor do pedido de registro de evento uma PJ, ao obter do sistema CNPJ o CPF do responsável da empresa (seja para matriz ou filial) e o assinador do pedido de registro de evento for uma PF com CPF igual ao do responsável, a representação é válida. Situações: A validação ocorre respeitando a ordem de verificação aplicada nos cenários abaixo (sendo válida, não é necessário verificar as demais): 1) PJ (assinatura) representando outra PJ (Autor do pedido do registro de evento) A-Validar CNPJ BASE B-Validar PROCURAÇÃO 2) PJ (assinatura)representando uma PF (Autor do pedido do registro de evento) A-Validar PROCURAÇÃO || Obrig. || Rej. || O CNPJ do autor do pedido de registro de evento não corresponde à base do CNPJ informada no certificado digital da assinatura do pedido. || N1 || V || V || X || V || -
+-- E0815 @evento/pedRegEvento/Signature
+   v1.01: None
+   v1.02: A assinatura deve ser feita com o certificado digital do autor do pedido de registro de evento ou, quando for diferente, deve existir uma representação válida de acordo com as regras e situações abaixo: Regras: a) Validar CNPJ BASE - Uma matriz pode representar uma filial e vice-versa. A validação ocorre pela comparação do CNPJ base (8 primeiras posições). Sendo igual, a representação é válida; b) Validar ENQUADRAMENTO NO MEI (autor do pedido de registro de evento for PJ) - Sendo uma PF quem assina o pedido de registro de evento e sendo o autor do pedido de registro de evento uma PJ enquadrada como MEI (validação no sistema do Simples Nacional), com o mesmo CPF da assinatura, a representação é válida; c) Validar PROCURAÇÃO - Sendo o assinador do pedido de registro de evento uma PF ou uma PJ, se existir uma representação ativa no sistema de procurações para o autor informado, a representação é válida; d)Validar REPRESENTANTE LEGAL do CNPJ - Sendo o autor do pedido de registro de evento uma PJ, ao obter do sistema CNPJ o CPF do responsável da empresa (seja para matriz ou filial) e o assinador do pedido de registro de evento for uma PF com CPF igual ao do responsável, a representação é válida. Situações: 1) PF (assinatura) representando uma PJ (Autor do pedido do registro de evento) A-Validar ENQUADRAMENTO NO MEI (Autor do pedido do registro de evento for PJ) B-Validar REPRESENTANTE LEGAL do CNPJ C-Validar PROCURAÇÃO 2)PF (assinatura) representando outra PF(Autor do pedido do registro de evento) A-Validar PROCURAÇÃO || Obrig. || Rej. || O CPF do autor do pedido de registro de evento não corresponde ao CPF informado no certificado digital da assinatura do pedido. || N1 || V || V || X || V || -
+-- E0820 @evento/pedRegEvento/infPedReg/chNFSe
+   v1.01: None
+   v1.02: Não é permitido realizar o evento de NFS-e, para a chave de NFS-e indicada neste pedido de registro de evento, pois, o emitente da nota possui um registro de bloqueio parametrizado e vigente para o evento pretendido, conforme parametrização do município emissor da NFS-e. || Obrig. || Rej. || Não é permitido realizar o evento de NFS-e, para a chave de NFS-e indicada neste pedido de registro de evento, pois, o emitente da nota possui um registro de bloqueio parametrizado e vigente para o evento pretendido, conforme parametrização do município emissor da NFS-e. || N3 || V || V || X || X || 
+-- E0824 @evento/pedRegEvento/infPedReg/chNFSe
+   v1.01: Não pode ocorrer o cancelamento de NFS-e que não esteja identificado o tomador de serviço, conforme parametrização do município emissor da NFS-e. || Obrig. || Rej. || NFS-e sem indentificação do tomador do serviço não pode ser cancelada, conforme parametrização do município emissor da NFS-e. || N3 || V || V || X || X || -
+   v1.02: Não pode ocorrer o cancelamento de NFS-e que não esteja identificado o tomador de serviço para NFS-e emitidas por prestador de serviço (tpEmit = 1), conforme parametrização do município emissor da NFS-e. || Obrig. || Rej. || NFS-e sem indentificação do tomador do serviço e emitida pelo prestador de serviço não pode ser cancelada, conforme parametrização do município emissor da NFS-e. || N3 || V || V || X || X || -
+-- E0844 @evento/pedRegEvento/infPedReg/e101101
+   v1.01: None
+   v1.02: Não é permitido o cancelamento a NFS-e referida no Pedido de Registro de Evento de NFS-e (chNFSe) pois, o Evento de Cancelamento de NFS-e de está contido em um registro de bloqueio ativo na parametrização do município emissor da NFS-e referida, e a data de competência desta NFS-e está compreendida na data de vigência do registro de bloqueio ativo. || Obrig. || Rej. || Não é permitido o cancelamento desta NFS-e, pois há um bloqueio do Evento de Cancelamento de NFS-e ativo, definido pelo município emissor da NFS-e, que abrange o período de competência da nota. || N1 || V || V || X || X || -
+-- E0846 @evento/pedRegEvento/infPedReg/e105102
+   v1.01: None
+   v1.02: Não é permitido cancelar a NFS-e referida (chNFSe) no Pedido de Registro de Evento de NFS-e, pois existe um Bloqueio de Evento de Cancelamento de NFS-e por substituição registrada e vigente para o contribuinte na parametrização do Município emissor da NFS-e. || Obrig. || Rej. || Não é permitido cancelar a NFS-e referida (chNFSe) no Pedido de Registro de Evento de NFS-e, pois existe um Bloqueio de Evento de Cancelamento de NFS-e por substituição registrada e vigente para o contribuinte na parametrização do Município emissor da NFS-e. || N1 || V || V || V || V || -
+-- E0852 @evento/pedRegEvento/infPedReg/e105104
+   v1.01: O Sistema Nacional NFS-e deve responder à recepção do EVENTO DE CANCELAMENTO DE NFS-e DEFERIDO POR ANÁLISE FISCAL, conforme indicado nas linhas da respectiva coluna deste evento na planilha "RN EVENTOSxEVENTOS - Sistema Nacional NFS-e". || Obrig. || Rej. || O Sistema Nacional NFS-e não pode recepecionar o EVENTO DE CANCELAMENTO DE NFS-e DEFERIDO POR ANÁLISE FISCAL pois, o evento de <nome_evento_vinculado_a_NFS-e> já está vinculado à NFS-e indicada no evento enviado, impedindo sua recepção. || N1 || V || V || V || V || -
+   v1.02: None
+-- E0854 @evento/pedRegEvento/infPedReg/e105104
+   v1.01: None
+   v1.02: Não é permitido deferir o cancelamento a NFS-e referida no Pedido de Registro de Evento de NFS-e (chNFSe) pois, o Evento de Cancelamento de NFS-e Deferido por Análise Fiscal de está contido em um registro de bloqueio ativo na parametrização do município emissor da NFS-e referida, e a data de competência desta NFS-e está compreendida na data de vigência do registro de bloqueio ativo. || Obrig. || Rej. || Não é permitido deferir o cancelamento desta NFS-e, pois há um bloqueio do Evento de Cancelamento de NFS-e deferido por Análise Fiscal ativo, Definido pelo município emissor da NFS-e, que abrange o período de competência da nota. || N1 || V || V || X || X || -
+-- E0855 @evento/pedRegEvento/infPedReg/e105105
+   v1.01: O Sistema Nacional NFS-e deve responder à recepção do EVENTO DE CANCELAMENTO DE NFS-E INDEFERIDO POR ANÁLISE FISCAL, conforme indicado nas linhas da respectiva coluna deste evento na planilha "RN EVENTOSxEVENTOS - Sistema Nacional NFS-e". || Obrig. || Rej. || O Sistema Nacional NFS-e não pode recepecionar o EVENTO DE CANCELAMENTO DE NFS-E INDEFERIDO POR ANÁLISE FISCAL pois, o evento de <nome_evento_vinculado_a_NFS-e> já está vinculado à NFS-e indicada no evento enviado, impedindo sua recepção. || N1 || V || V || V || V || -
+   v1.02: None
+-- E0857 @evento/pedRegEvento/infPedReg/e105105
+   v1.01: None
+   v1.02: Não é permitido indeferir o cancelamento da NFS-e referida no Pedido de Registro de Evento de NFS-e (chNFSe) pois, o Evento de Cancelamento de NFS-e Indeferido por Análise Fiscal de está contido em um registro de bloqueio ativo na parametrização do município emissor da NFS-e referida, e a data de competência desta NFS-e está compreendida na data de vigência do registro de bloqueio ativo. || Obrig. || Rej. || Não é permitido indeferir o cancelamento desta NFS-e, pois há um bloqueio do Evento de Cancelamento de NFS-e Indeferido por Análise Fiscal ativo, definido pelo município emissor da NFS-e, que abrange o período de competência da nota. || N1 || V || V || X || X || -
+-- E1630 @evento/Signature
+   v1.01: None
+   v1.02: A assinatura do Evento deve ser válida. || Obrig. || Rej. || Arquivo enviado com erro na assinatura. || N1 || X || V || V || V || -
+-- E1632 @evento/Signature
+   v1.01: None
+   v1.02: Certificado Digital da assintura inválido: - Validade do Certificado (data início e data fim); - Verifica a Cadeia de Certificação; - Certificado do Transmissor revogado; - LCR indisponível ou inválida. || Obrig. || Rej. || Certificado Digital da assinatura inválido. || N1 || X || V || V || V || -
+-- E1634 @evento/Signature
+   v1.01: None
+   v1.02: Certificado Digital da assinatura fora do padrão estabelecido pelo Sistema Nacional NFS-e: - Versão diferente de 3; - Se informado, Basic Constraint deve ser true (não pode ser Certificado de AC); - KeyUsage não define 'Assinatura Digital' e 'Não Recusa'; - Falta a extensão de CNPJ (OtherName - OID=2.16.76.1.3.3) ou CPF (OtherName - OID=2.16.76.1.3.1); - Certificado Raiz difere da 'ICP-Brasil'. || Obrig. || Rej. || Certificado Digital fora do padrão estabelecido. || N1 || X || V || V || V || -
+-- E1636 @evento/Signature
+   v1.01: None
+   v1.02: É obrigatória a existência da assinatura do Evento quando for enviado para Web Service. || Obrig. || Rej. || A assinatura é obrigatória quando for enviado paraa API. || N1 || X || V || V || V || -
+-- E1638 @evento/Signature
+   v1.01: None
+   v1.02: A assinatura deve ser feita com o certificado digital do município emissor do Evento. || Obrig. || Rej. || A assinatura deve ser feita com o certificado digital do município emissor do DF-e. || N1 || X || V || V || V || -
+-- E1818 @evento/pedRegEvento/infPedReg/id
+   v1.01: Não é permitido o compartilhamento dos seguintes eventos pelo município com o ADN são: 202201 - Manifestação de NFS-e de Confirmação do Prestador; 203202 - Manifestação de NFS-e de Confirmação do Tomador; 204203 - Manifestação de NFS-e de Confirmação do Intermediário; 202205 - Manifestação de NFS-e de Rejeição do Prestador; 203206 - Manifestação de NFS-e de Rejeição do Tomador; 204207 - Manifestação de NFS-e de Rejeição do Intermediário; || Obrig. || Rej. || Não é permitido o compartilhamento pelo município com o ADN dos eventos de manifestação de NFS-e para confirmação ou rejeição pelos não emitentes de um NFS-e. Estes eventos devem ser emitidos pelos não emitentes da NFS-e diretamente no SEFIN NFS-e. || N1 || X || X || V || V || -
+   v1.02: Não é permitido o compartilhamento dos seguintes eventos pelo município com o ADN são: 202201 - Manifestação de NFS-e de Confirmação do Prestador; 203202 - Manifestação de NFS-e de Confirmação do Tomador; 204203 - Manifestação de NFS-e de Confirmação do Intermediário; 202205 - Manifestação de NFS-e de Rejeição do Prestador; 203206 - Manifestação de NFS-e de Rejeição do Tomador; 204207 - Manifestação de NFS-e de Rejeição do Intermediário; || Obrig. || Rej. || Não é permitido o compartilhamento pelo município com o ADN dos eventos de manifestação de NFS-e para confirmação ou rejeição pelos não emitentes de um NFS-e. Estes eventos devem ser emitidos pelos não emitentes da NFS-e diretamente no ADN NFS-e. || N1 || X || X || V || V || -
+-- E1964 @evento/pedRegEvento/infPedReg/e305101
+   v1.01: None
+   v1.02: Não é permitido o cancelamento por ofício da NFS-e referida no Pedido de Registro de Evento de NFS-e (chNFSe) pois, o Evento de Cancelamento de NFS-e por Ofício está contido em um registro de bloqueio ativo na parametrização do município emissor da NFS-e referida, e a data de competência desta NFS-e está compreendida na data de vigência do registro de bloqueio ativo. || Obrig. || Rej. || Não é permitido o cancelamento desta NFS-e por ofício, pois há um bloqueio do Evento de Cancelamento de NFS-e por Ofício ativo, definido pelo município emissor da NFS-e, que abrange o período de competência da nota. || N1 || V || V || X || X || -
+-- E1980 @evento/pedRegEvento/Signature
+   v1.01: A assinatura do Pedido de Registro de Evento deve ser válida. || Obrig. || Rej. || Arquivo enviado com erro na assinatura. || N1 || V || V || X || V || -
+   v1.02: None
+-- E1983 @evento/pedRegEvento/Signature
+   v1.01: Certificado Digital da assintura inválido: - Validade do Certificado (data início e data fim); - Verifica a Cadeia de Certificação; - Certificado do Transmissor revogado; - LCR indisponível ou inválida. || Obrig. || Rej. || Certificado Digital da assinatura inválido. || N1 || V || V || X || V || -
+   v1.02: None
+-- E1986 @evento/pedRegEvento/Signature
+   v1.01: Certificado Digital da assinatura fora do padrão estabelecido pelo projeto NFS-e: - Versão diferente de 3; - Se informado, Basic Constraint deve ser true (não pode ser Certificado de AC); - KeyUsage não define 'Assinatura Digital' e 'Não Recusa'; - Falta a extensão de CNPJ (OtherName - OID=2.16.76.1.3.3) ou CPF (OtherName - OID=2.16.76.1.3.1); - Certificado Raiz difere da 'ICP-Brasil'. || Obrig. || Rej. || Certificado Digital fora do padrão estabelecido. || N1 || V || V || X || V || -
+   v1.02: None
+-- E1989 @evento/pedRegEvento/Signature
+   v1.01: É obrigatória a existência da assinatura do Pedido de Registro de Evento quando for enviado para Web Service. || Obrig. || Rej. || A assinatura é obrigatória quando for enviado para o Web Service. || N1 || V || V || X || V || -
+   v1.02: None
+-- E1991 @evento/pedRegEvento/Signature
+   v1.01: A assinatura deve ser feita com o certificado digital do emitente do Pedido de Registro de Evento. || Obrig. || Rej. || A assinatura deve ser feita com o certificado digital do emitente do Pedido de Registro de Evento. || N1 || V || V || X || V || -
+   v1.02: None
+-- E2020 @evento/Signature
+   v1.01: A assinatura do Evento deve ser válida. || Obrig. || Rej. || Arquivo enviado com erro na assinatura. || N1 || X || V || V || V || -
+   v1.02: None
+-- E2023 @evento/Signature
+   v1.01: Certificado Digital da assintura inválido: - Validade do Certificado (data início e data fim); - Verifica a Cadeia de Certificação; - Certificado do Transmissor revogado; - LCR indisponível ou inválida. || Obrig. || Rej. || Certificado Digital da assinatura inválido. || N1 || X || V || V || V || -
+   v1.02: None
+-- E2026 @evento/Signature
+   v1.01: Certificado Digital da assinatura fora do padrão estabelecido pelo Sistema Nacional NFS-e: - Versão diferente de 3; - Se informado, Basic Constraint deve ser true (não pode ser Certificado de AC); - KeyUsage não define 'Assinatura Digital' e 'Não Recusa'; - Falta a extensão de CNPJ (OtherName - OID=2.16.76.1.3.3) ou CPF (OtherName - OID=2.16.76.1.3.1); - Certificado Raiz difere da 'ICP-Brasil'. || Obrig. || Rej. || Certificado Digital fora do padrão estabelecido. || N1 || X || V || V || V || -
+   v1.02: None
+-- E2029 @evento/Signature
+   v1.01: É obrigatória a existência da assinatura do Evento quando for enviado para Web Service. || Obrig. || Rej. || A assinatura é obrigatória quando for enviado paraa API. || N1 || X || V || V || V || -
+   v1.02: None
+-- E2032 @evento/Signature
+   v1.01: A assinatura deve ser feita com o certificado digital do município emissor do Evento. || Obrig. || Rej. || A assinatura deve ser feita com o certificado digital do município emissor do Evento. || N1 || X || V || V || V || -
+   v1.02: None
+===== tipo
