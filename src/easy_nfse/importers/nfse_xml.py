@@ -176,3 +176,62 @@ def _ibscbs(inf) -> IbsCbs:
     if (cst, cclass) == ("000", "000001"):
         return IbsCbs(perfil="integral", c_ind_op=ind_op)
     return IbsCbs(perfil="manual", cst=cst, c_class_trib=cclass, c_ind_op=ind_op)
+
+
+def emitente(data: bytes) -> str:
+    """CNPJ/CPF do emitente da NFS-e (infNFSe/emit; na falta, o prestador da DPS), sem formatação."""
+    from ..util import doc
+    root = etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
+    inf_nfse = (root.xpath("//*[local-name()='infNFSe']") or [None])[0]
+    inf_dps = (root.xpath("//*[local-name()='infDPS']") or [None])[0]
+    return doc(_txt(inf_nfse, "emit/CNPJ") or _txt(inf_nfse, "emit/CPF")
+               or _txt(inf_dps, "prest/CNPJ") or _txt(inf_dps, "prest/CPF"))
+
+
+def emissao_de_nfse(data: bytes):
+    """Linha do histórico (`Emissao`, origem "adn") para uma NFS-e emitida fora do app e trazida pelo ADN
+    (docs/eventos/plano.md, T4.2). Liga aos cadastros existentes pela chave única, sem criar cadastro."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from .. import dominios, storage
+    from ..models import Emissao
+    from ..util import doc
+
+    try:
+        root = etree.fromstring(data, etree.XMLParser(resolve_entities=False, no_network=True))
+    except etree.XMLSyntaxError as exc:
+        raise XMLImportError(f"XML inválido: {exc}") from exc
+    inf_nfse = (root.xpath("//*[local-name()='infNFSe']") or [None])[0]
+    inf = (root.xpath("//*[local-name()='infDPS']") or [None])[0]
+    if inf_nfse is None or inf is None:
+        raise XMLImportError("O XML não é uma NFS-e do padrão nacional (sem infNFSe/infDPS).")
+    k = parse(data)
+    chave = doc(inf_nfse.get("Id", "").removeprefix("NFS"))
+    try:
+        emitida = datetime.fromisoformat(_txt(inf_nfse, "dhProc")).astimezone(ZoneInfo("America/Sao_Paulo"))
+        emitida = emitida.replace(tzinfo=None)
+    except ValueError:
+        emitida = datetime.now()
+    p_chave, t_chave = storage.chave_prestador(k["prestador"]), storage.chave_tomador(k["tomador"]) if k["tomador"] else ""
+    prestador = next((x for x in storage.list_prestadores() if p_chave and storage.chave_prestador(x) == p_chave), None)
+    tomador = next((x for x in storage.list_tomadores() if t_chave and storage.chave_tomador(x) == t_chave), None)
+    ce = _find(inf, "serv/comExt")
+    valor_moeda = parse_money(_txt(ce, "vServMoeda") or _txt(ce, "vFatura")) if ce is not None else None
+    tp_moeda = _txt(ce, "tpMoeda")
+    try:
+        n_dps = int(_txt(inf, "nDPS") or 0)
+    except ValueError:
+        n_dps = 0
+    return Emissao(
+        chave_acesso=chave, numero_nfse=_txt(inf_nfse, "nNFSe"), id_dps=inf.get("Id", ""),
+        serie=_txt(inf, "serie") or "1", n_dps=n_dps, ambiente=_txt(inf, "tpAmb") or "2",
+        tomador_id=tomador.id if tomador else "", prestador_id=prestador.id if prestador else "",
+        tomador=_txt(inf, "toma/xNome"), valor=k["ultimo_valor"] or "0",
+        valor_moeda=str(valor_moeda) if valor_moeda else "",
+        moeda=dominios.MOEDAS.get(tp_moeda, (tp_moeda,))[0] if valor_moeda and tp_moeda else "",
+        competencia=_txt(inf, "dCompet"), emitida_em=emitida, origem="adn",
+        versao_leiaute=root.get("versao") or (inf.getparent().get("versao") if inf.getparent() is not None else "")
+        or "1.01",
+        chave_substituida=doc(_txt(inf, "subst/chSubstda")),
+    )

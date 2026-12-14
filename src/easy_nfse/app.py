@@ -24,7 +24,8 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import ValidationError
 
-from . import adn, atualizacao, danfse, dominios, dps, estatisticas, eventos, ibge, importers, ptax, sefin, storage
+from . import (adn, atualizacao, danfse, dominios, dps, estatisticas, eventos, ibge, importers, ptax, sefin,
+               sincronizacao, storage)
 from .certificado import Certificado, CertificadoError
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
 from .sefin import CONSULTA_PUBLICA, SefinClient, SefinError
@@ -1593,7 +1594,66 @@ def _pagina_config(request: Request, cfg: Config | None = None, **ctx):
     chaves = {c["numeracao"]["chave"] for c in linhas if c["numeracao"]} | {n["chave"] for n in sem_cert}
     outros = sorted((k, v) for k, v in cfg.numeracao.items() if k not in chaves)
     return render(request, "config.html", cfg=cfg, linhas=linhas, sem_cert=sem_cert, numeracao_outros=outros,
-                  data_dir=storage.DATA_DIR, **ctx)
+                  data_dir=storage.DATA_DIR, **_ctx_adn(cfg, certs), **ctx)
+
+
+# --------------------------------------------------------------------------------------
+# sincronização com o Ambiente Nacional (docs/eventos/plano.md, F4)
+# --------------------------------------------------------------------------------------
+
+def linhas_adn(cfg: Config, certs: list[dict]) -> list[dict]:
+    """Um documento por linha (R-ADN-1): o certificado válido de validade mais longa, no ambiente atual."""
+    melhores: dict[str, dict] = {}
+    for c in certs:
+        if c["ok"] and not c["vencido"] and c["documento"]:
+            atual = melhores.get(c["documento"])
+            if atual is None or c["validade"] > atual["validade"]:
+                melhores[c["documento"]] = c
+    linhas = []
+    for documento, c in sorted(melhores.items(), key=lambda x: strip_accents(x[1].get("titular") or "").casefold()):
+        chave = sincronizacao.chave_nsu(cfg.ambiente, documento)
+        linhas.append({"id": c["id"], "titular": c.get("titular", ""), "documento": documento,
+                       "nsu": cfg.adn_nsu.get(chave), "sincronizado_em": cfg.adn_sincronizado_em.get(chave, "")})
+    return linhas
+
+
+def _ctx_adn(cfg: Config, certs: list[dict] | None = None) -> dict:
+    return {"adn_linhas": linhas_adn(cfg, certs if certs is not None else info_certificados(cfg)),
+            "adn_estado": sincronizacao.estado(), "inicio_padrao": date(date.today().year, 1, 1)}
+
+
+def _adn(request: Request, **ctx: Any) -> HTMLResponse:
+    cfg = storage.load_config()
+    return render(request, "partials/adn.html", cfg=cfg, **_ctx_adn(cfg), **ctx)
+
+
+@app.get("/adn/estado", response_class=HTMLResponse)
+def adn_estado(request: Request):
+    return _adn(request)
+
+
+@app.post("/adn/sincronizar", response_class=HTMLResponse)
+def adn_sincronizar(request: Request, certificado_id: str = Form(...), inicio: str = Form("data"),
+                    data: str = Form("")):
+    cfg = storage.load_config()
+    info = next((c for c in info_certificados(cfg) if c["id"] == certificado_id and c["ok"] and not c["vencido"]
+                 and c["documento"]), None)
+    if not info:
+        return _adn(request, adn_erro="Certificado não encontrado ou vencido. Confira a lista de certificados.")
+    documento = info["documento"]
+    inicio_d = None if inicio == "inicio" else (_data(data) or date(date.today().year, 1, 1))  # R-ADN-3
+
+    def tarefa(resumo: sincronizacao.ResumoSync) -> None:
+        cert = abrir_certificado(cfg, info["id"])
+        with _emissao_em_andamento(), criar_adn(cert, cfg.ambiente, verificar_tls=cfg.verificar_tls) as cli:  # D6
+            sincronizacao.sincronizar(cli, cfg.ambiente, documento, inicio_d, resumo=resumo)
+
+    if not sincronizacao.iniciar(tarefa, cfg.ambiente, documento, _em_segundo_plano):
+        return _adn(request, adn_erro="Já há uma sincronização em andamento. Espere ela terminar.")
+    resp = _adn(request)
+    if not sincronizacao.estado().rodando:  # terminou na hora (ex.: nada novo): atualiza listas abertas
+        resp.headers["HX-Trigger"] = "nota-atualizada"
+    return resp
 
 
 @app.get("/configuracoes", response_class=HTMLResponse)

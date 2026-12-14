@@ -40,6 +40,7 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 | `sefin.py` | Cliente da API (`POST /nfse`, `GET /nfse/{chave}`, `GET /dps/{id}`, `POST /nfse/{chave}/eventos`, `GET /nfse/{chave}/eventos/{tipo}/{seq}`), parse de erros, `decodificar_xml_b64` |
 | `eventos.py` | Pedido de registro de evento (cancelamento 101101, análise fiscal 101103), leitura de eventos, situação da nota e o que ela admite (cancelar, analisar, substituir), textos das rejeições |
 | `adn.py` | Cliente do ADN Contribuintes: distribuição por NSU (`/DFe/{NSU}`), eventos de uma nota (`/NFSe/{chave}/Eventos`), `PrimeiroNSU` |
+| `sincronizacao.py` | Sincronização com o ADN por NSU (F4): laço por lotes, notas emitidas fora do app (`origem="adn"`) e eventos das notas conhecidas; uma execução por vez, em thread |
 | `danfse.py` | Gera o PDF **DANFSe v2.0** (NT 008/2026) a partir do XML da NFS-e (reportlab) |
 | `importers/` | `nfse_xml.py` (fiel), `danfse_pdf.py` (heurístico: grade v1/v2 + lista da Consulta Pública), `__init__.py` (campos → Template, ligando aos cadastros) |
 | `dominios.py` | Países ISO2 (`paises.json`, do Anexo A oficial), moedas BACEN, enums lidos do XSD |
@@ -180,9 +181,9 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 - Rotas criam clientes por `app.criar_sefin` / `app.criar_adn`; nos testes, troque essas funções ou use
   `transport=httpx.MockTransport` (`tests/fakes.py` tem XML e respostas sintéticas). Nenhum teste usa rede.
 - **Liberação em Produção por operação** (`eventos.LIBERADOS_EM_PRODUCAO`): cada operação só vale para notas de
-  Produção restrita até o dono conferi-la lá. Liberado: cancelamento (`101101`, conferido em 14/12/2026). Travados:
-  análise fiscal (`101103`) e substituição (`substituicao`). Libere uma operação só depois do teste do dono, num
-  commit próprio. O primeiro cancelamento real de nota 1.01 (pedido 1.01 na `/SefinNacional`) ainda confirma a D3.
+  Produção restrita até o dono conferi-la lá. Liberados: cancelamento (`101101`, conferido em 14/12/2026) e
+  substituição (`substituicao`, liberada pelo dono em 14/12/2026). Travada: análise fiscal (`101103`). Libere uma
+  operação só quando o dono pedir, num commit próprio. O primeiro cancelamento real de nota 1.01 (pedido 1.01 na `/SefinNacional`) ainda confirma a D3.
 - **Situação na tela** (F1): `app.atualizar_eventos` consulta o ADN e, se ele falhar (ou não tiver nada numa nota de
   menos de 30 dias), a Sefin tipo a tipo (`app.PLANO_B`). As páginas usam `app.situacoes()` (uma leitura do índice,
   sem rede nem `.pfx`) e a macro `selo_situacao` (`_macros.html`). Estatísticas tiram canceladas e substituídas da
@@ -210,8 +211,16 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   `emitir`; `cNaoNIF` não conta como tomador identificado. No sucesso: `Emissao.chave_substituida`, 105102
   provisório na original e busca do evento real em segundo plano (`app._em_segundo_plano`, trocado nos testes).
   E0014 de uma substituta cuja resposta se perdeu registra a nota (se ela traz `chSubstda` da original). Bloqueada no
-  modo de emergência 1.01 e em Produção até o teste do dono (`LIBERADOS_EM_PRODUCAO`).
-
+  modo de emergência 1.01. Em Produção, liberada em 14/12/2026 (`LIBERADOS_EM_PRODUCAO`). A primeira substituição
+  real de nota 1.01 confirma se a `/v2` aceita (E0044/E0065 → "cancele e emita outra", R-SUB-10).
+- **Sincronização pelo ADN** (F4, `sincronizacao.py`, seção "Ambiente Nacional" em Configurações): por (ambiente,
+  documento do certificado), sob demanda. O NSU do caminho é **exclusive**: a próxima chamada usa o maior NSU recebido,
+  sem +1, gravado (`Config.adn_nsu`, por `atualizar_config`) só **depois** de processar o lote. Na primeira vez o
+  usuário escolhe "desde o início" (NSU 0) ou uma data (`PrimeiroNSU - 1`; sem documento em 31 dias, não sincroniza
+  em vez de cair para 0). Notas do próprio documento viram `Emissao(origem="adn")` (`nfse_xml.emissao_de_nfse`, sem
+  criar cadastro; "Emitida fora do app" no Histórico); notas em que ele é tomador, DPS, pedidos e CNC são ignorados,
+  mas o NSU avança. `sincronizacao` não importa `app`: a rota passa o cliente e roda em `app._em_segundo_plano`
+  (os testes trocam por execução imediata). Sincronização automática periódica ficou para depois.
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 
 - **XSD oficial com `^...$` nos patterns**: em XSD isso é literal. Removido na cópia local

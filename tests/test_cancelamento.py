@@ -300,10 +300,10 @@ def test_producao_bloqueada_ate_a_liberacao(sefin_falsa, monkeypatch):  # D8
     assert not any(p["metodo"] == "POST" for p in pedidos)
 
 
-def test_liberacao_por_operacao():  # D8: cancelamento conferido na restrita em 14/12/2026
+def test_liberacao_por_operacao():  # D8: cancelamento e substituição liberados pelo dono em 14/12/2026
     assert eventos.liberado_em_producao("101101")
+    assert eventos.liberado_em_producao("substituicao")
     assert not eventos.liberado_em_producao("101103")
-    assert not eventos.liberado_em_producao("substituicao")
     assert eventos.bloqueio_producao("substituicao") == (
         "A substituição em Produção será liberada depois de testada em Produção restrita.")
 

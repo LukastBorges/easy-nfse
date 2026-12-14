@@ -115,7 +115,7 @@
         <td class="px-5 py-3.5 whitespace-nowrap text-rotulo tabular-nums">{{ e.emitida_em|datahora }}</td>
         <td class="max-w-[280px] px-5 py-3.5">
           <span class="block truncate font-medium text-texto" title="{{ e.tomador }}">{{ e.tomador or '—' }}</span>
-          <span class="block truncate text-xs text-rotulo" title="{{ e.template_nome }}">{{ e.template_nome }}</span>
+          <span class="block truncate text-xs text-rotulo" title="{{ e.template_nome }}">{{ 'Emitida fora do app' if e.origem == 'adn' else e.template_nome }}</span>
         </td>
         <td class="px-5 py-3.5 whitespace-nowrap">
           <span class="text-texto-2 tabular-nums">{{ e.numero_nfse or '—' }}</span>
