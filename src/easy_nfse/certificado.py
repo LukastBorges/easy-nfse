@@ -19,8 +19,37 @@ from cryptography.hazmat.primitives.asymmetric import padding
 from cryptography.hazmat.primitives.serialization import pkcs12
 from lxml import etree
 
+from .util import doc
+
 OID_CNPJ = "2.16.76.1.3.3"
 OID_CPF = "2.16.76.1.3.1"
+
+
+def _texto_der(valor: bytes) -> str:
+    """Conteúdo de uma string ASN.1 em DER (OCTET STRING, PrintableString, UTF8String, IA5String...).
+
+    O valor do OtherName ICP-Brasil vem com a tag e o tamanho na frente; ler os bytes brutos com `\\D` (como antes)
+    funcionava para CNPJ numérico, mas apagaria as letras de um CNPJ alfanumérico. Também tira um [0] EXPLÍCITO
+    em volta, se houver. Se não for DER reconhecível, devolve os bytes como texto.
+    """
+    v = bytes(valor)
+    for _ in range(2):  # no máximo um invólucro [0] + a string
+        if len(v) < 2:
+            break
+        tag, tam, i = v[0], v[1], 2
+        if tam & 0x80:  # tamanho em forma longa
+            n = tam & 0x7F
+            tam, i = int.from_bytes(v[2:2 + n], "big"), 2 + n
+        conteudo = v[i:i + tam]
+        if len(conteudo) != tam:
+            break
+        if tag == 0xA0:  # [0] EXPLICIT: desembrulha e lê a string de dentro
+            v = conteudo
+            continue
+        if tag in (0x04, 0x0C, 0x13, 0x16, 0x1A, 0x1E):
+            return conteudo.decode("utf-16-be" if tag == 0x1E else "latin-1", errors="ignore")
+        break
+    return v.decode("latin-1", errors="ignore")
 DS = "http://www.w3.org/2000/09/xmldsig#"
 C14N = "http://www.w3.org/TR/2001/REC-xml-c14n-20010315"
 
@@ -64,19 +93,23 @@ class Certificado:
 
     @property
     def documento(self) -> str:
-        """CNPJ (e-CNPJ) ou CPF (e-CPF) do titular, lido das extensões ICP-Brasil."""
+        """CNPJ (e-CNPJ, inclusive alfanumérico) ou CPF (e-CPF) do titular, lido das extensões ICP-Brasil."""
         try:
             san = self.cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
             for other in san.get_values_for_type(x509.OtherName):
-                raw = re.sub(rb"\D", b"", other.value).decode()
-                if other.type_id.dotted_string == OID_CNPJ and len(raw) >= 14:
-                    return raw[-14:]
-                if other.type_id.dotted_string == OID_CPF and len(raw) >= 19:
-                    return raw[8:19]
+                texto = _texto_der(other.value)
+                if other.type_id.dotted_string == OID_CNPJ:
+                    cnpj = doc(texto)
+                    if len(cnpj) >= 14:
+                        return cnpj[-14:]
+                if other.type_id.dotted_string == OID_CPF:
+                    numeros = re.sub(r"\D", "", texto)  # nascimento (8) + CPF (11) + ...
+                    if len(numeros) >= 19:
+                        return numeros[8:19]
         except x509.ExtensionNotFound:
             pass
         cn = self.cert.subject.get_attributes_for_oid(x509.NameOID.COMMON_NAME)
-        m = re.search(r":(\d{11}|\d{14})$", cn[0].value) if cn else None
+        m = re.search(r":([0-9]{11}|[0-9A-Z]{14})$", cn[0].value.strip().upper()) if cn else None
         return m.group(1) if m else ""
 
     @property
