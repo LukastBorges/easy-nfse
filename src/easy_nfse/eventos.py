@@ -20,8 +20,9 @@ from .util import chave_valida, doc
 log = logging.getLogger(__name__)
 
 # D8: cada operação só vale para notas de Produção restrita até o dono conferi-la lá (docs/eventos/plano.md, seção 10).
-# "101101" = cancelamento (conferido em 14/12/2026), "101103" = análise fiscal, "substituicao" = F3.
-LIBERADOS_EM_PRODUCAO = frozenset({"101101"})
+# "101101" = cancelamento (conferido em 14/12/2026), "substituicao" = F3 (liberada pelo dono em 14/12/2026),
+# "101103" = análise fiscal (ainda travada).
+LIBERADOS_EM_PRODUCAO = frozenset({"101101", "substituicao"})
 NOMES_OPERACAO = {"101101": "O cancelamento", "101103": "O pedido de análise fiscal", "substituicao": "A substituição"}
 
 

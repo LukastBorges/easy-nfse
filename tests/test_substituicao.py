@@ -286,9 +286,15 @@ def test_bloqueio_de_oficio_da_substituicao(cenario):  # R-SUB-4, E0076
 
 
 def test_producao_travada(cenario, monkeypatch):  # D8
+    monkeypatch.setattr(eventos, "LIBERADOS_EM_PRODUCAO", frozenset({"101101"}))
     e = cenario["e"].model_copy(update={"ambiente": "1"})
     ok, motivo = webapp.permissao_substituir(Config(ambiente="1"), e, eventos.Situacao())
     assert not ok and motivo == "A substituição em Produção será liberada depois de testada em Produção restrita."
+
+
+def test_producao_liberada(cenario):  # D8: liberada pelo dono em 14/12/2026
+    e = cenario["e"].model_copy(update={"ambiente": "1"})
+    assert webapp.permissao_substituir(Config(ambiente="1"), e, eventos.Situacao()) == (True, "")
 
 
 def test_modo_de_emergencia_desabilita(cenario, monkeypatch):  # R-SUB-10
