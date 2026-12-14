@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.1.1...easy-nfse-v1.2.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* emitir no leiaute 1.02 da NT 009 (Fase A) ([45cdd1f](https://github.com/LukastBorges/easy-nfse/commit/45cdd1f11d42cb24ce9d1d4b9806c42876b3c203))
+
 ## [1.1.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.1.0...easy-nfse-v1.1.1) (2026-12-14)
 
 
