@@ -18,6 +18,13 @@
   </div>
 </div>
 
+{% if substituida %}
+<div class="mt-5 flex items-start gap-3 rounded-2xl border border-borda bg-vidro p-4 text-sm text-texto">
+  {{ icone('replace', 'mt-px size-5 shrink-0 text-rotulo') }}
+  <p>Substitui a NFS-e nº {{ substituida.numero_nfse or '—' }} ({{ substituida.valor|money }}), que agora consta como substituída.
+    <button type="button" class="font-medium text-acento hover:underline" data-abrir-nota="{{ substituida.chave_acesso }}">Ver a original</button></p>
+</div>
+{% endif %}
 {% if alertas %}<div class="mt-5">{{ alert('warn', 'Alertas da Sefin', alertas) }}</div>{% endif %}
 
 <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-dashed border-tinta/30 pt-6">

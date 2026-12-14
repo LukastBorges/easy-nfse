@@ -66,6 +66,7 @@ def estatico(caminho: str) -> str:
 
 
 views.env.globals["estatico"] = estatico
+views.env.globals["MOTIVOS_SUBST"] = dps.MOTIVOS_SUBST
 
 
 @lru_cache
@@ -254,9 +255,10 @@ def rotulo_tomador(to: Tomador) -> str:
     return " · ".join(x for x in (to.nome, quem) if x) or "Tomador sem nome"
 
 
-def url_emissao(t: Template) -> str:
-    """Página de emissão mantendo o prestador e o tomador escolhidos para a nota."""
-    return f"/templates/{t.id}?prestador_id={t.prestador_id}&tomador_id={t.tomador_id or 'sem'}"
+def url_emissao(t: Template, substituir: str = "") -> str:
+    """Página de emissão mantendo o prestador e o tomador escolhidos para a nota (e o modo substituição)."""
+    url = f"/templates/{t.id}?prestador_id={t.prestador_id}&tomador_id={t.tomador_id or 'sem'}"
+    return url + (f"&substituir={substituir}" if substituir else "")
 
 
 def resumo_ibscbs(t: Template, d: dps.DadosEmissao) -> str:
@@ -779,19 +781,35 @@ def _para_emissao(t: Template, prestador_id: str | None, tomador_id: str | None)
 
 @app.get("/templates/{template_id}", response_class=HTMLResponse)
 def pagina_emissao(request: Request, template_id: str, prestador_id: str | None = None,
-                   tomador_id: str | None = None):
+                   tomador_id: str | None = None, substituir: str = ""):
     cfg = storage.load_config()
     original = get_template_or_404(template_id)
+    q = request.query_params  # valores já digitados, quando a página é recarregada pela troca de cadastro
+    digitado = {k: q.get(k, "") for k in ("competencia", "valor", "valor_moeda", "descricao", "subst_c_motivo",
+                                          "subst_x_motivo")}
+    subst = None
+    if substituir:  # F3: o prestador é o do template (mesmo emitente) e o tomador, o da nota original
+        subst = _contexto_substituicao(cfg, original, substituir)
+        prestador_id = None
+        if "original" in subst:
+            o = subst["original"]
+            if tomador_id is None or "tomador" in subst["travados"]:
+                tomador_id = subst["tomador_id"] or "sem"
+            padrao = {"competencia": o.competencia.isoformat() if o.competencia else "",
+                      "valor": (fmt_money(o.valor)[3:] if o.valor is not None else ""),
+                      "valor_moeda": str(subst["e"].valor_moeda or o.valor_moeda or ""), "descricao": o.descricao}
+            for k, v in padrao.items():
+                if not digitado[k] or (k == "competencia") or (k == "valor" and "valor" in subst["travados"]):
+                    digitado[k] = v
     t = _para_emissao(original, prestador_id, tomador_id)
     certs = info_certificados(cfg)
     cert = certificado_do_prestador(certs, t.prestador)
-    q = request.query_params  # valores já digitados, quando a página é recarregada pela troca de cadastro
     versao = versao_emissao(cfg)
     return render(request, "emitir.html", cfg=cfg, t=t, original=original, n_dps=proximo_numero(cfg, t),
                   hoje=date.today(), erros=erros_template(t, versao), cert=cert, versao=versao,
                   problema_cert=problema_certificado(certs, t.prestador, cert),
-                  prestadores=storage.list_prestadores(), tomadores=storage.list_tomadores(),
-                  digitado={k: q.get(k, "") for k in ("competencia", "valor", "valor_moeda", "descricao")},
+                  prestadores=storage.list_prestadores(), tomadores=storage.list_tomadores(), digitado=digitado,
+                  subst=subst, substituir=substituir,
                   emissoes=[e for e in storage.list_emissoes() if e.template_id == t.id][:5], situacoes=situacoes())
 
 
@@ -819,20 +837,25 @@ def _dados_emissao(cfg: Config, t: Template, competencia: str, valor: str, descr
 @app.post("/templates/{template_id}/revisar", response_class=HTMLResponse)
 def revisar(request: Request, template_id: str, competencia: str = Form(""), valor: str = Form(""),
             descricao: str = Form(""), valor_moeda: str = Form(""), prestador_id: str | None = Form(None),
-            tomador_id: str | None = Form(None)):
+            tomador_id: str | None = Form(None), substituir: str = Form(""), subst_c_motivo: str = Form(""),
+            subst_x_motivo: str = Form(""), subst_confirma: str = Form("")):
     cfg = storage.load_config()
     t = _para_emissao(get_template_or_404(template_id), prestador_id, tomador_id)
+    original = None
     try:
         d = _dados_emissao(cfg, t, competencia, valor, descricao, valor_moeda=valor_moeda)
+        if substituir:
+            original = _preparar_substituicao(cfg, t, d, substituir, subst_c_motivo, subst_x_motivo, subst_confirma)
         root, ident = dps.montar(t, d)
     except dps.DPSError as exc:
-        return render(request, "partials/erro.html", t=t, mensagens=exc.erros)
+        return render(request, "partials/erro.html", t=t, mensagens=exc.erros, substituir=substituir)
     certs = info_certificados(cfg)
     cert = certificado_do_prestador(certs, t.prestador)
     alertas = [p] if (p := problema_certificado(certs, t.prestador, cert)) else []
     xml = dps.serializar(root).decode()
     return render(request, "partials/revisao.html", cfg=cfg, t=t, d=d, id_dps=ident, xml=xml, alertas=alertas,
-                  cert=cert, pode_emitir=not alertas)
+                  cert=cert, pode_emitir=not alertas, substituida=original[0] if original else None,
+                  substituir=substituir, subst_confirma=subst_confirma)
 
 
 def _dps_em_outra_versao(cfg: Config, cert, ident: str, versao: str) -> str | None:
@@ -860,7 +883,8 @@ def _dps_em_outra_versao(cfg: Config, cert, ident: str, versao: str) -> str | No
 def emitir(request: Request, template_id: str, competencia: str = Form(""), valor: str = Form(""),
            descricao: str = Form(""), n_dps: int = Form(...), ambiente: str = Form(...),
            versao: str = Form(""), valor_moeda: str = Form(""), prestador_id: str | None = Form(None),
-           tomador_id: str | None = Form(None)):
+           tomador_id: str | None = Form(None), substituir: str = Form(""), subst_c_motivo: str = Form(""),
+           subst_x_motivo: str = Form(""), subst_confirma: str = Form("")):
     cfg = storage.load_config()
     original = get_template_or_404(template_id)
     t = _para_emissao(original, prestador_id, tomador_id)
@@ -877,12 +901,17 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
             raise CertificadoError(problema_certificado(certs, t.prestador, info))
         cert = abrir_certificado(cfg, info["id"])
         d = _dados_emissao(cfg, t, competencia, valor, descricao, n_dps=n_dps, valor_moeda=valor_moeda)
+        substituida, nota_original = None, None
+        if substituir:  # F3: revalida tudo no servidor (o formulário pode ter sido alterado)
+            substituida, nota_original = _preparar_substituicao(cfg, t, d, substituir, subst_c_motivo,
+                                                                subst_x_motivo, subst_confirma)
         root, ident = dps.montar(t, d)
         assinado = cert.assinar(root, ident)
         dps.validar_xsd(assinado, d.versao)
         xml = dps.serializar(assinado)
     except (dps.DPSError, CertificadoError) as exc:
-        return render(request, "partials/erro.html", t=t, mensagens=getattr(exc, "erros", [str(exc)]))
+        return render(request, "partials/erro.html", t=t, mensagens=getattr(exc, "erros", [str(exc)]),
+                      substituir=substituir)
 
     chave_num = Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie)
     try:
@@ -903,12 +932,17 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
                         existente = cli.consultar_dps(ident)
                     except (SefinError, httpx.HTTPError):
                         pass
-                    return render(request, "partials/duplicada.html", t=t, n_dps=n_dps, chave=existente,
-                                  mensagens=exc.mensagens)
-                raise
+                    # substituta cuja resposta se perdeu: registra como se a resposta tivesse chegado (F3, passo 6)
+                    res = _substituta_recuperada(cli, existente, ident, substituida) if substituida else None
+                    if res is None:
+                        return render(request, "partials/duplicada.html", t=t, n_dps=n_dps, chave=existente,
+                                      mensagens=exc.mensagens, substituir=substituir)
+                else:
+                    raise
     except SefinError as exc:
-        return render(request, "partials/erro.html", t=t, titulo="A Sefin rejeitou a DPS",
-                      mensagens=dps.explicar_rejeicao(exc.codigos, cfg.ambiente, d.versao) + exc.mensagens)
+        textos = eventos.explicar_substituicao(exc.codigos, nota_original.versao) if nota_original else []
+        return render(request, "partials/erro.html", t=t, titulo="A Sefin rejeitou a DPS", substituir=substituir,
+                      mensagens=textos + dps.explicar_rejeicao(exc.codigos, cfg.ambiente, d.versao) + exc.mensagens)
     except httpx.TimeoutException:
         return render(request, "partials/erro.html", t=t, titulo="Sem resposta da Sefin", mensagens=[
             "A requisição expirou e não sabemos se a nota foi gerada.",
@@ -926,16 +960,21 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
         from lxml import etree
         found = etree.fromstring(res.nfse_xml).xpath("//*[local-name()='nNFSe']/text()")
         numero_nfse = found[0] if found else ""
-    emissao = storage.save_emissao(
-        Emissao(chave_acesso=res.chave_acesso, numero_nfse=numero_nfse, id_dps=ident, serie=cfg.serie,
-                n_dps=n_dps, ambiente=cfg.ambiente, template_id=t.id, template_nome=t.nome,
-                prestador_id=t.prestador_id, tomador_id=t.tomador_id,
-                tomador=t.tomador.nome if t.tomador else "", valor=str(d.valor),
-                valor_moeda=str(d.valor_moeda) if d.valor_moeda else "",
-                moeda=dominios.MOEDAS.get(t.com_ext.tp_moeda, (t.com_ext.tp_moeda,))[0] if d.valor_moeda else "",
-                competencia=d.competencia.isoformat(), versao_leiaute=d.versao),
-        xml, res.nfse_xml, res.resposta,
-    )
+    emissao = storage.find_emissao(res.chave_acesso)  # R-CHV-3: substituta recuperada já registrada
+    if not emissao:
+        emissao = storage.save_emissao(
+            Emissao(chave_acesso=res.chave_acesso, numero_nfse=numero_nfse, id_dps=ident, serie=cfg.serie,
+                    n_dps=n_dps, ambiente=cfg.ambiente, template_id=t.id, template_nome=t.nome,
+                    prestador_id=t.prestador_id, tomador_id=t.tomador_id,
+                    tomador=t.tomador.nome if t.tomador else "", valor=str(d.valor),
+                    valor_moeda=str(d.valor_moeda) if d.valor_moeda else "",
+                    moeda=dominios.MOEDAS.get(t.com_ext.tp_moeda, (t.com_ext.tp_moeda,))[0] if d.valor_moeda else "",
+                    competencia=d.competencia.isoformat(), versao_leiaute=d.versao,
+                    chave_substituida=substituida.chave_acesso if substituida else ""),
+            xml, res.nfse_xml, res.resposta,
+        )
+    if substituida:
+        registrar_substituicao(cfg, substituida, emissao.chave_acesso)  # R-SUB-8
     if res.nfse_xml:
         try:  # o PDF é um extra: falha aqui não pode esconder que a nota foi emitida
             (storage.DATA_DIR / emissao.pasta / "danfse.pdf").write_bytes(danfse.gerar(res.nfse_xml))
@@ -946,7 +985,24 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
         original.ultimo_valor_moeda = str(d.valor_moeda)
     original.atualizado_em = datetime.now()
     storage.save_template(original)
-    return render(request, "partials/sucesso.html", cfg=cfg, t=t, e=emissao, alertas=res.alertas)
+    return render(request, "partials/sucesso.html", cfg=cfg, t=t, e=emissao, alertas=res.alertas,
+                  substituida=substituida)
+
+
+def _substituta_recuperada(cli: SefinClient, chave: str | None, ident: str,
+                           substituida: Emissao) -> sefin.ResultadoEmissao | None:
+    """E0014 em modo substituição: se a DPS já gerou a substituta desta nota, devolve o resultado como se a resposta
+    da emissão tivesse chegado (senão None, e vale a tela de DPS já usada)."""
+    if not chave:
+        return None
+    try:
+        nfse = cli.consultar_nfse(chave)
+    except (SefinError, httpx.HTTPError):
+        return None
+    if doc_norm(dps.ch_substda(nfse)) != doc_norm(substituida.chave_acesso):
+        return None
+    return sefin.ResultadoEmissao(chave_acesso=chave, id_dps=ident, nfse_xml=nfse, alertas=[
+        "Esta substituta já tinha sido gerada numa tentativa anterior (E0014): a nota foi registrada agora."])
 
 
 @app.get("/cotacao")
@@ -1074,7 +1130,6 @@ def _detalhes(request: Request, e: Emissao, **ctx: Any) -> HTMLResponse:
 # --------------------------------------------------------------------------------------
 
 ATUALIZAR_ANTES = timedelta(minutes=10)  # R-CAN-3: eventos consultados há mais tempo são atualizados antes do pedido
-BLOQUEIO_PRODUCAO = "O cancelamento em Produção será liberado depois de testado em Produção restrita."
 EVENTO_JA_EXISTE = {"E0840", "E0848", "E0802"}  # R-CAN-6: confira na Sefin, nunca pelo texto da mensagem
 
 
@@ -1088,8 +1143,8 @@ def _versao_evento(e: Emissao) -> str:
 
 def permissao_evento(e: Emissao, tipo: str, s: eventos.Situacao) -> tuple[bool, str]:
     """Se a nota admite o pedido pelos eventos conhecidos (R-CAN-2/4, R-ANA-1) e pela liberação em Produção (D8)."""
-    if e.ambiente == "1" and not eventos.LIBERADO_EM_PRODUCAO:
-        return False, BLOQUEIO_PRODUCAO
+    if e.ambiente == "1" and not eventos.liberado_em_producao(tipo):
+        return False, eventos.bloqueio_producao(tipo)
     return (eventos.pode_cancelar if tipo == "101101" else eventos.pode_pedir_analise)(s)
 
 
@@ -1105,6 +1160,7 @@ def acoes_da_nota(cfg: Config, e: Emissao, s: eventos.Situacao) -> dict:
         "analise": not cancelar[0] and analise[0],
         "sem_certificado": "" if cert else (f"Adicione o certificado de {fmt_doc(doc)} em Configurações para "
                                             "registrar eventos desta nota."),
+        "substituir": permissao_substituir(cfg, e, s),
     }
 
 
@@ -1233,10 +1289,12 @@ def nota_cancelar(request: Request, chave: str, tipo: str = Form("101101"), c_mo
                         textos.append(motivo)
                 except (CertificadoError, SefinError, httpx.HTTPError) as erro:
                     log.info("situação não atualizada depois da recusa: %s", erro)
+            analise = tipo == "101101" and bool(codigos & eventos.ANALISE_COMO_SAIDA)
+            if analise and e.ambiente == "1" and not eventos.liberado_em_producao("101103"):
+                textos.append(eventos.bloqueio_producao("101103") + " Até lá, peça na prefeitura.")
+                analise = False
             return _form_evento(request, e, tipo, erros=textos + [f"Sefin: {m}" for m in exc.mensagens],
-                                titulo_erro="A Sefin recusou o pedido",
-                                oferecer_analise=tipo == "101101" and bool(codigos & eventos.ANALISE_COMO_SAIDA),
-                                **digitado)
+                                titulo_erro="A Sefin recusou o pedido", oferecer_analise=analise, **digitado)
     if tipo == "101101":
         ok = "Nota cancelada."
     else:
@@ -1283,6 +1341,162 @@ def baixar_evento(chave: str, arquivo: str):
     if storage.DATA_DIR not in path.parents or not path.exists():
         raise HTTPException(404)
     return FileResponse(path, media_type="application/xml", filename=f"evento-{arquivo}")
+
+
+# --------------------------------------------------------------------------------------
+# substituição (docs/eventos/plano.md, F3): uma DPS nova com o grupo subst; a Sefin gera o 105102
+# --------------------------------------------------------------------------------------
+
+ESPERAS_EVENTO_SUBST = (5, 20, 60)  # segundos antes de cada busca do 105102 real, depois da substituição (R-SUB-8)
+
+
+def permissao_substituir(cfg: Config, e: Emissao, s: eventos.Situacao) -> tuple[bool, str]:
+    """Se a nota pode ser substituída agora: modo de emergência (R-SUB-10), D8, eventos (R-SUB-4) e ambiente."""
+    if versao_emissao(cfg) == "1.01":
+        return False, "Substituição indisponível no modo de emergência do leiaute 1.01."
+    if e.ambiente == "1" and not eventos.liberado_em_producao("substituicao"):
+        return False, eventos.bloqueio_producao("substituicao")
+    ok, motivo = eventos.pode_substituir(s)
+    if not ok:
+        return False, motivo
+    if cfg.ambiente != e.ambiente:
+        nome = "Produção" if e.ambiente == "1" else "Produção restrita"
+        return False, f"Esta nota é de {nome}; mude o ambiente em Configurações para substituí-la."
+    return True, ""
+
+
+def nfse_original(cfg: Config, e: Emissao) -> bytes:
+    """XML da nota a substituir: o guardado na pasta da nota ou, se faltar, baixado pela chave (e guardado)."""
+    if e.pasta and (arquivo := storage.DATA_DIR / e.pasta / "nfse.xml").exists():
+        return arquivo.read_bytes()
+    baixar = baixar_xml(cfg)
+    if not baixar:
+        raise CertificadoError("Adicione um certificado em Configurações para baixar o XML da nota original.")
+    xml = baixar(e.chave_acesso)
+    storage.guardar_nfse_xml(e, xml)
+    return xml
+
+
+def _original(cfg: Config, e: Emissao) -> dps.NotaOriginal:
+    try:
+        return dps.ler_original(nfse_original(cfg, e))
+    except (CertificadoError, SefinError, httpx.HTTPError, RuntimeError) as exc:
+        raise dps.DPSError([f"Não consegui obter o XML da nota original: {exc}"]) from exc
+
+
+def template_da_substituicao(e: Emissao) -> Template | None:
+    """O template que emitiu a nota, se ainda existe e é do mesmo emitente (documento da chave)."""
+    if not e.template_id:
+        return None
+    try:
+        t = storage.get_template(e.template_id)
+    except KeyError:
+        return None
+    return t if t.prestador and doc_norm(t.prestador.documento) == documento_da_chave(e.chave_acesso) else None
+
+
+def _tomador_da_original(e: Emissao, o: dps.NotaOriginal) -> str:
+    """Cadastro do tomador da nota original ("" = sem tomador): o usado na emissão, se ainda é o mesmo; senão o
+    cadastro com a mesma chave, criado a partir do XML se não houver (como o importador)."""
+    if not o.tomador or not o.tomador.tipo_doc:
+        return ""
+    chave = storage.chave_tomador(o.tomador)
+    if e.tomador_id:
+        try:
+            atual = storage.get_tomador(e.tomador_id)
+            if storage.chave_tomador(atual) == chave:
+                return atual.id
+        except KeyError:
+            pass
+    tomador, _, _ = storage.vincular_tomador(o.tomador)
+    return tomador.id
+
+
+def _contexto_substituicao(cfg: Config, t: Template, chave: str) -> dict:
+    """Dados da página de emissão em modo substituição. Com `bloqueio`, a página mostra o motivo e não o formulário."""
+    e = _emissao_ou_404(chave)
+    ctx: dict[str, Any] = {"e": e, "motivos": dps.MOTIVOS_SUBST}
+    ok, motivo = permissao_substituir(cfg, e, eventos.situacao(storage.eventos_de(e.chave_acesso)))
+    if not ok:
+        return {**ctx, "bloqueio": motivo}
+    try:
+        o = _original(cfg, e)
+    except dps.DPSError as exc:
+        return {**ctx, "bloqueio": exc.erros[0]}
+    codigo, travados = dps.travas_substituicao(o, t.prestador.op_simp_nac if t.prestador else "")
+    return {**ctx, "original": o, "codigo": codigo, "travados": travados, "tomador_id": _tomador_da_original(e, o),
+            "simples_mudou": bool(t.prestador) and o.op_simp_nac != t.prestador.op_simp_nac}
+
+
+def _preparar_substituicao(cfg: Config, t: Template, d: dps.DadosEmissao, chave: str, c_motivo: str,
+                           x_motivo: str, confirma: str) -> tuple[Emissao, dps.NotaOriginal]:
+    """Revalida no servidor (não confia no formulário) e põe o grupo subst em `d`. Levanta DPSError."""
+    e = storage.find_emissao(chave) or storage.find_emissao(doc_norm(chave))
+    if not e:
+        raise dps.DPSError(["A nota a substituir não está no histórico deste app."])
+    ok, motivo = permissao_substituir(cfg, e, eventos.situacao(storage.eventos_de(e.chave_acesso)))
+    if not ok:
+        raise dps.DPSError([motivo])
+    o = _original(cfg, e)
+    d.subst = dps.Substituicao(chave=e.chave_acesso, c_motivo=c_motivo, x_motivo=x_motivo)
+    dps.validar_substituicao(o, t, d, confirmou_simples=confirma == "1")
+    return e, o
+
+
+def _em_segundo_plano(fn) -> None:
+    threading.Thread(target=fn, daemon=True).start()
+
+
+def _buscar_evento_substituicao(cfg: Config, original: Emissao) -> None:
+    """R-SUB-8: tenta trocar o 105102 provisório pelo evento real, na Sefin da nota original (D3)."""
+    import time
+    info = certificado_para_evento(info_certificados(cfg), documento_da_chave(original.chave_acesso))
+    if not info:
+        return
+    for espera in ESPERAS_EVENTO_SUBST:
+        time.sleep(espera)
+        try:
+            cert = abrir_certificado(cfg, info["id"])
+            with criar_sefin(cert, original.ambiente, versao=_versao_evento(original),
+                             verificar_tls=cfg.verificar_tls, timeout=30) as cli:
+                if xml := cli.consultar_evento(original.chave_acesso, "105102"):
+                    _guardar_evento(original.chave_acesso, xml)
+                    storage.invalidar_danfse(original)
+                    return
+        except (CertificadoError, SefinError, httpx.HTTPError) as exc:
+            log.info("105102 da nota %s ainda não disponível: %s", original.chave_acesso, exc)
+
+
+def registrar_substituicao(cfg: Config, original: Emissao, nova: str) -> None:
+    """R-SUB-8: a original fica substituída (provisório até ler o 105102 real) e perde o DANFSe guardado."""
+    storage.registrar_provisorio(original.chave_acesso, "105102", ch_substituta=nova)
+    storage.invalidar_danfse(original)
+    _em_segundo_plano(lambda: _buscar_evento_substituicao(cfg, original))
+
+
+@app.get("/emissoes/{chave}/substituir", response_class=HTMLResponse)
+def nota_substituir(request: Request, chave: str):
+    e = _emissao_ou_404(chave)
+    cfg = storage.load_config()
+    ok, motivo = permissao_substituir(cfg, e, eventos.situacao(storage.eventos_de(e.chave_acesso)))
+    if not ok:
+        return _detalhes(request, e, erro=motivo, erro_titulo="Não é possível substituir")
+    if t := template_da_substituicao(e):
+        return hx_redirect(f"/templates/{t.id}?substituir={e.chave_acesso}")
+    return render(request, "partials/nota_substituir_template.html", e=e)
+
+
+@app.post("/emissoes/{chave}/substituir/template", response_class=HTMLResponse)
+def nota_substituir_template(request: Request, chave: str):
+    """Sem o template que emitiu a nota: cria um a partir do XML dela (como o importador) e segue para a emissão."""
+    e = _emissao_ou_404(chave)
+    cfg = storage.load_config()
+    try:
+        xml = nfse_original(cfg, e)
+        t = importers.criar_template(importers.nfse_xml.parse(xml), f"NFS-e {e.numero_nfse or e.chave_acesso}")
+    except (CertificadoError, SefinError, httpx.HTTPError, RuntimeError, importers.nfse_xml.XMLImportError) as exc:
+        return render(request, "partials/nota_substituir_template.html", e=e, erro=str(exc))
+    return hx_redirect(f"/templates/{t.id}?substituir={e.chave_acesso}")
 
 
 def _historico(request: Request, periodo: str = "ano", de: str = "", ate: str = "", **ctx: Any) -> HTMLResponse:

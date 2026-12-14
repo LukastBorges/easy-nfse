@@ -19,8 +19,20 @@ from .util import chave_valida, doc
 
 log = logging.getLogger(__name__)
 
-# D8: cancelamento, análise fiscal e substituição só para notas de Produção restrita até o roteiro do dono passar
-LIBERADO_EM_PRODUCAO = False
+# D8: cada operação só vale para notas de Produção restrita até o dono conferi-la lá (docs/eventos/plano.md, seção 10).
+# "101101" = cancelamento (conferido em 14/12/2026), "101103" = análise fiscal, "substituicao" = F3.
+LIBERADOS_EM_PRODUCAO = frozenset({"101101"})
+NOMES_OPERACAO = {"101101": "O cancelamento", "101103": "O pedido de análise fiscal", "substituicao": "A substituição"}
+
+
+def liberado_em_producao(operacao: str) -> bool:
+    return operacao in LIBERADOS_EM_PRODUCAO
+
+
+def bloqueio_producao(operacao: str) -> str:
+    nome = NOMES_OPERACAO[operacao]
+    fim = "a" if nome.startswith("A ") else "o"
+    return f"{nome} em Produção será liberad{fim} depois de testad{fim} em Produção restrita."
 
 
 @dataclass(frozen=True)
@@ -360,4 +372,43 @@ def explicar(codigos: set[str], doc_emitente: str = "") -> list[str]:
         achados = [c for c in grupo if c in codigos]
         if achados:
             textos.append(texto.format(c=", ".join(achados), doc=fmt_doc(doc_emitente) or "do emitente"))
+    return textos
+
+
+# --- rejeições da substituta (docs/eventos/plano.md, seções 3.6 e 3.9) --------------------
+
+MENSAGENS_SUBST = {
+    ("E0042",): "A nota a substituir é de outro emitente ou município. Escolha uma nota deste prestador (E0042).",
+    ("E0044",): "A Sefin não encontrou a nota a substituir neste ambiente (E0044).",
+    ("E0046",): "A nota a substituir já foi cancelada ou substituída. Atualize a situação (E0046).",
+    ("E0050",): "O prazo de substituição definido pela prefeitura acabou. Cancele (ou peça análise fiscal) e emita "
+                "outra (E0050).",
+    ("E0056",): "A prefeitura não permite substituir nota sem tomador identificado (CPF/CNPJ/NIF). Cancele esta nota "
+                "e emita outra (E0056).",
+    ("E0058",): "A prefeitura não permite mudar o tomador ou o intermediário na substituição (E0058).",
+    ("E0059", "E0060", "E0061", "E0062", "E0063", "E0064"):
+        "A Sefin não aceita mudar esses campos na substituição ({c}). Para mudá-los, cancele esta nota e emita outra.",
+    ("E0160",): "A opção do Simples Nacional do prestador não confere com o cadastro do Simples na competência da "
+                "nota. Confira o cadastro do prestador (E0160).",
+    ("E0065",): "Esta nota foi gerada por outro sistema emissor e não pode ser substituída por aqui (E0065).",
+    ("E0068",): "Há um pedido de análise fiscal em andamento para esta nota. Aguarde a resposta da prefeitura (E0068).",
+    ("E0070", "E0072"): "A nota já foi confirmada (pelo tomador ou tacitamente) e não pode ser substituída ({c}).",
+    ("E0078",): "Com o motivo 'Outros', descreva o motivo da substituição (E0078).",
+    ("E0066", "E0076", "E0846"): "A prefeitura bloqueou a substituição desta nota. Procure a prefeitura ({c}).",
+    ("E0074",): "A nota já tem tributos recolhidos. Procure a prefeitura (E0074).",
+}
+LEIAUTE_ANTIGO = ("Esta nota foi emitida no leiaute antigo e a Sefin não permite substituí-la pelo novo. Cancele esta "
+                  "nota e emita outra.")
+
+
+def explicar_substituicao(codigos: set[str], versao_original: str) -> list[str]:
+    """Textos para a rejeição de uma substituta. Original 1.01 recusada com E0044/E0065: cancele e emita outra
+    (R-SUB-10). Para E0059–E0064 vale a descrição que a Sefin devolveu, mostrada depois deste texto (R-SUB-5)."""
+    if versao_original == "1.01" and codigos & {"E0044", "E0065"}:
+        return [LEIAUTE_ANTIGO + f" ({', '.join(sorted(codigos & {'E0044', 'E0065'}))})"]
+    textos = []
+    for grupo, texto in MENSAGENS_SUBST.items():
+        achados = [c for c in grupo if c in codigos]
+        if achados:
+            textos.append(texto.format(c=", ".join(achados)))
     return textos

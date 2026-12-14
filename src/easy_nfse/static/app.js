@@ -272,7 +272,7 @@ document.addEventListener("htmx:sendError", falhaAoSalvar);
 // hx-include: o htmx validaria os campos obrigatórios ainda vazios e cancelaria a troca).
 function valoresDaEmissao() {
   const form = document.getElementById("form-emissao");
-  const campos = ["competencia", "valor", "valor_moeda", "descricao"];
+  const campos = ["competencia", "valor", "valor_moeda", "descricao", "substituir", "subst_c_motivo", "subst_x_motivo"];
   return form ? Object.fromEntries(campos.map((n) => [n, form.elements[n]?.value || ""]).filter(([, v]) => v)) : {};
 }
 

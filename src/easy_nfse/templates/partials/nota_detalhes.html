@@ -9,7 +9,7 @@
   <div class="mt-1">{{ selo_situacao(e, situacao) }}</div>
 </div>
 
-{% if erro %}<div class="mt-4">{{ alert('error', 'Não consegui atualizar a situação', [erro]) }}</div>{% endif %}
+{% if erro %}<div class="mt-4">{{ alert('error', erro_titulo or 'Não consegui atualizar a situação', [erro]) }}</div>{% endif %}
 {% if ok %}<div class="mt-4">{{ alert('ok', ok, []) }}</div>{% endif %}
 
 <dl class="kv mt-5 grid grid-cols-2 gap-x-5 gap-y-3 text-sm">
@@ -63,12 +63,14 @@
     <button type="button" class="btn-ghost" hx-get="/emissoes/{{ e.chave_acesso }}/cancelar?tipo=101101" hx-target="#nota-conteudo"
             {{ 'disabled' if not acoes.cancelar[0] or acoes.sem_certificado }}
             {% if acoes.cancelar[1] %}title="{{ acoes.cancelar[1] }}"{% endif %}>{{ icone('ban') }}Cancelar nota</button>
+    <button type="button" class="btn-ghost" hx-get="/emissoes/{{ e.chave_acesso }}/substituir" hx-target="#nota-conteudo"
+            {{ 'disabled' if not acoes.substituir[0] }}
+            {% if acoes.substituir[1] %}title="{{ acoes.substituir[1] }}"{% endif %}>{{ icone('replace') }}Substituir</button>
     {% if acoes.analise and not acoes.sem_certificado %}
     <button type="button" class="btn-ghost" hx-get="/emissoes/{{ e.chave_acesso }}/cancelar?tipo=101103" hx-target="#nota-conteudo">{{ icone('gavel') }}Pedir cancelamento por análise fiscal</button>
     {% endif %}
   </div>
-  {% if acoes.sem_certificado or acoes.cancelar[1] %}
-  <p class="mt-2 text-xs text-rotulo">{{ acoes.sem_certificado or acoes.cancelar[1] }}</p>
-  {% endif %}
+  {% set motivos_bloqueio = [acoes.sem_certificado or acoes.cancelar[1], acoes.substituir[1]]|select|unique|list %}
+  {% for m in motivos_bloqueio %}<p class="mt-2 text-xs text-rotulo">{{ m }}</p>{% endfor %}
   {% endif %}
 </div>

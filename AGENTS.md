@@ -179,8 +179,10 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   `save_config`, que apagaria o que a outra thread gravou.
 - Rotas criam clientes por `app.criar_sefin` / `app.criar_adn`; nos testes, troque essas funções ou use
   `transport=httpx.MockTransport` (`tests/fakes.py` tem XML e respostas sintéticas). Nenhum teste usa rede.
-- Cancelamento, análise fiscal e substituição só valem para notas de Produção restrita até o roteiro do dono passar
-  (`eventos.LIBERADO_EM_PRODUCAO`).
+- **Liberação em Produção por operação** (`eventos.LIBERADOS_EM_PRODUCAO`): cada operação só vale para notas de
+  Produção restrita até o dono conferi-la lá. Liberado: cancelamento (`101101`, conferido em 14/12/2026). Travados:
+  análise fiscal (`101103`) e substituição (`substituicao`). Libere uma operação só depois do teste do dono, num
+  commit próprio. O primeiro cancelamento real de nota 1.01 (pedido 1.01 na `/SefinNacional`) ainda confirma a D3.
 - **Situação na tela** (F1): `app.atualizar_eventos` consulta o ADN e, se ele falhar (ou não tiver nada numa nota de
   menos de 30 dias), a Sefin tipo a tipo (`app.PLANO_B`). As páginas usam `app.situacoes()` (uma leitura do índice,
   sem rede nem `.pfx`) e a macro `selo_situacao` (`_macros.html`). Estatísticas tiram canceladas e substituídas da
@@ -200,6 +202,15 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   trata como sucesso (R-CAN-6); a decisão nunca sai do texto da rejeição. Aceito sem XML legível vira evento
   provisório. O contador da descrição (`[data-motivo]` no `app.js`) repete a normalização de
   `eventos.normalizar_motivo`: mudou uma, mude a outra.
+- **Substituição** (F3): é uma **DPS nova** (numeração normal) com o grupo `subst` entre `cLocEmi` e `prest`; a Sefin
+  gera o 105102 na original. "Substituir" no diálogo leva a `/templates/{id}?substituir=<chave>` (o template que emitiu
+  a nota; sem ele, o app oferece criar um a partir do XML). Os campos que a Sefin não deixa mudar dependem da opção
+  do Simples (`dps.travas_substituicao`, E0059–E0064): para ME/EPP, **competência, valor e tomador identificado ficam
+  travados** (corrigir valor = cancelar e emitir outra). `dps.validar_substituicao` revalida no servidor em `revisar` e
+  `emitir`; `cNaoNIF` não conta como tomador identificado. No sucesso: `Emissao.chave_substituida`, 105102
+  provisório na original e busca do evento real em segundo plano (`app._em_segundo_plano`, trocado nos testes).
+  E0014 de uma substituta cuja resposta se perdeu registra a nota (se ela traz `chSubstda` da original). Bloqueada no
+  modo de emergência 1.01 e em Produção até o teste do dono (`LIBERADOS_EM_PRODUCAO`).
 
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 
