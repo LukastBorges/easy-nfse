@@ -236,8 +236,9 @@ def test_importa_xml_exportacao():
     assert kw["ultimo_valor_moeda"] == "1000.00"
 
 
-def _nfse(dps_root, chave="3" * 50) -> bytes:
-    nfse = etree.Element(f"{{{dps.NS}}}NFSe", nsmap={None: dps.NS}, versao="1.01")
+def _nfse(dps_root, chave="3" * 50, versao: str | None = None) -> bytes:
+    """NFS-e sintética (sem assinatura) em volta da DPS; a versão é a da DPS, salvo se informada."""
+    nfse = etree.Element(f"{{{dps.NS}}}NFSe", nsmap={None: dps.NS}, versao=versao or dps_root.get("versao") or "1.01")
     inf = etree.SubElement(nfse, f"{{{dps.NS}}}infNFSe", Id="NFS" + chave)
     for tag, val in [("xLocEmi", "Porto Alegre"), ("xLocPrestacao", "Porto Alegre"), ("nNFSe", "42"),
                      ("xTribNac", "Processamento de dados"), ("verAplic", "x"), ("ambGer", "2"), ("tpEmis", "1"),
@@ -265,7 +266,7 @@ def test_danfse_pdf(tpl):
     with pdfplumber.open(io.BytesIO(pdf)) as p:
         assert len(p.pages) == 1  # NT 008: página única
         texto = p.pages[0].extract_text()
-    assert "DANFSe v2.0" in texto and "3" * 50 in texto
+    assert "DANFSe v2.1" in texto and "3" * 50 in texto  # R-DAN-1
     assert "NFS-e SEM VALIDADE JURÍDICA" in texto  # tpAmb = 2
     assert "R$ 1.500,00" in texto
     if tpl == "exportacao":
