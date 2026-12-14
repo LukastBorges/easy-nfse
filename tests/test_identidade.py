@@ -40,3 +40,15 @@ def test_menu_marca_so_a_pagina_atual(dados, caminho, item):
 def test_transicao_entre_paginas():
     base = (PACOTE / "templates" / "base.html").read_text(encoding="utf-8")
     assert "@view-transition { navigation: auto; }" in base and "view-transition-name: realce" in base
+
+
+def test_scripts_com_versao_do_conteudo(dados):
+    """O app.js muda a cada versão; sem ?v= o navegador reaproveita a cópia velha por dias e botões novos não
+    fazem nada (o StaticFiles não manda Cache-Control)."""
+    import hashlib
+
+    html = TestClient(webapp.app).get("/configuracoes").text
+    conteudo = (webapp.BASE / "static" / "app.js").read_bytes()
+    assert f'src="/static/app.js?v={hashlib.sha256(conteudo).hexdigest()[:10]}"' in html
+    assert 'src="/static/vendor/htmx.min.js?v=' in html
+    assert webapp.estatico("nao-existe.js") == "/static/nao-existe.js"

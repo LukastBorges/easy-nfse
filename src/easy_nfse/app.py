@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import os
@@ -46,6 +47,25 @@ views.env.filters["doc"] = fmt_doc
 views.env.filters["data"] = lambda d: d.strftime("%d/%m/%Y") if d else ""
 views.env.filters["datahora"] = lambda d: d.strftime("%d/%m/%Y %H:%M") if d else ""
 views.env.globals["consulta_publica"] = lambda chave: CONSULTA_PUBLICA.format(chave=chave)
+
+
+@lru_cache(maxsize=64)
+def _versao_estatico(caminho: str, mtime_ns: int) -> str:
+    return hashlib.sha256((BASE / "static" / caminho).read_bytes()).hexdigest()[:10]
+
+
+def estatico(caminho: str) -> str:
+    """URL de um arquivo de static/ com a versão do conteúdo (?v=…). Sem ela, o navegador reaproveita por dias uma
+    cópia antiga do app.js (cache heurístico: o StaticFiles não manda Cache-Control) e as telas novas ficam com o
+    JavaScript velho: botões que não fazem nada."""
+    arquivo = BASE / "static" / caminho
+    try:
+        return f"/static/{caminho}?v={_versao_estatico(caminho, arquivo.stat().st_mtime_ns)}"
+    except OSError:
+        return f"/static/{caminho}"
+
+
+views.env.globals["estatico"] = estatico
 
 
 @lru_cache
