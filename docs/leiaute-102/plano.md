@@ -11,7 +11,7 @@ para o `AGENTS.md`).
 
 | Fase | Situação | PR |
 |---|---|---|
-| A — emitir em 1.02 | pendente | — |
+| A — emitir em 1.02 | em andamento (branch `feat/leiaute-102-fase-a`) | — |
 | G1 — roteiro do dono na restrita | pendente | — |
 | D — CNPJ alfanumérico | pendente | — |
 | B — IBS/CBS no template | pendente | — |

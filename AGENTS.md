@@ -25,7 +25,9 @@ EASY_NFSE_SAMPLES=pasta/com/pdfs uv run pytest -q   # inclui leitura de PDFs rea
 ```
 
 Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA`, `EASY_NFSE_HOST`, `EASY_NFSE_PORT`, `EASY_NFSE_NO_BROWSER`,
-`EASY_NFSE_SEM_ATUALIZACAO` (não consulta releases; os testes ligam no `conftest.py`), `EASY_NFSE_UPDATE_URL` (URL da "última release", para testar com um servidor falso).
+`EASY_NFSE_SEM_ATUALIZACAO` (não consulta releases; os testes ligam no `conftest.py`), `EASY_NFSE_UPDATE_URL` (URL da "última release", para testar com um servidor falso),
+`EASY_NFSE_LEIAUTE_PRODUCAO=1.01` (**modo de emergência**: emite em Produção no leiaute 1.01; só para competências de
+2026, se a `/v2` falhar; sai no primeiro PR depois de 01/01/2027).
 
 ## Mapa do código (`src/easy_nfse/`)
 
@@ -33,7 +35,7 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 |---|---|
 | `app.py` | Rotas FastAPI, fluxo importar → editar → revisar → emitir, cadastros, histórico, configurações, `/cotacao`, `/danfse` |
 | `models.py` | Pydantic: `Prestador` (com `certificado_id`) e `Tomador` (cadastros), `Template` (`prestador_id`, `tomador_id`, serviço, tributação, `com_ext`), `Config` (com a lista `certificados`), `CertificadoSalvo`, `Emissao` |
-| `dps.py` | `validar_prestador`, `validar_tomador`, `validar_template`, `montar` (DPS v1.01) e validação XSD. **Regras de negócio da Sefin ficam aqui** |
+| `dps.py` | `validar_prestador`, `validar_tomador`, `validar_template`, `montar` (DPS 1.02; 1.01 só no modo de emergência) e validação XSD por versão. **Regras de negócio da Sefin ficam aqui** |
 | `certificado.py` | Leitura do .pfx, CNPJ/CPF pelas OIDs ICP-Brasil, **XMLDSig feito à mão**, contexto mTLS |
 | `sefin.py` | Cliente da API (`POST /nfse`, `GET /nfse/{chave}`, `GET/HEAD /dps/{id}`), parse de erros |
 | `danfse.py` | Gera o PDF **DANFSe v2.0** (NT 008/2026) a partir do XML da NFS-e (reportlab) |
@@ -42,7 +44,7 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 | `estatisticas.py` | Resumo do Histórico por período (este ano, último mês, 6 meses, personalizado): soma só notas de Produção, pela competência, com barras por dia/mês e comparação com o período anterior |
 | `ibge.py`, `ptax.py` | Códigos IBGE (API do IBGE, cache em `data/cache`) e cotação PTAX (BCB) |
 | `storage.py` | JSON em `data/`: `config.json`, `templates/*.json`, `prestadores/*.json`, `tomadores/*.json`, `emissoes/` + `emissoes.jsonl`, `certificados/<id>.pfx`; chave única e migração dos cadastros |
-| `xsd/` | XSDs oficiais **v1.01** (com um patch, ver abaixo) |
+| `xsd/` | XSDs oficiais por versão: `xsd/1.01/` (com um patch, ver abaixo) e `xsd/1.02/` (sem alteração). Nunca numa pasta só: `CNC_v1.00.xsd` e `xmldsig-core-schema.xsd` têm o mesmo nome e conteúdo diferente |
 | `atualizacao.py` | Atualização do app empacotado: checa a release mais recente (6 h), baixa o pacote da plataforma, confere o SHA-256 (`digest` da API do GitHub) e instala por troca de pastas |
 | `desktop.py` | Modo desktop: servidor em thread + janela pywebview, porta fixa 47318 (segunda instância só mostra a primeira), logs em `<dados>/logs/` |
 | `packaging/` | `easy-nfse.spec` (PyInstaller), `launcher.py` e ícones `.icns`/`.ico` |
@@ -100,14 +102,22 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 - O `nDPS` **só avança quando a Sefin aceita** a nota. Reenviar o mesmo número é seguro: duplicata → **E0014**, e o app
   consulta `GET /dps/{id}` e mostra a nota existente. Não "auto-incremente e tente de novo" (geraria nota duplicada).
 - Série padrão `1`: faixa de aplicativo próprio é **1–49999** (Emissor Web usa 70000–79999; antigo usava 900).
-- Id da DPS: `"DPS" + cMun(7) + tpInsc(1: CPF, 2: CNPJ) + inscrição(14) + série(5) + nDPS(15)` = 45 caracteres.
+- Id da DPS: `"DPS" + cMun(7) + tpInsc(1: CPF, 2: CNPJ) + inscrição(14) + série(5) + nDPS(15)` = 45 caracteres
+  (no 1.02 a inscrição pode ser CNPJ alfanumérico). `GET /dps/{id}` na Sefin nova aceita só os 42 caracteres sem `DPS`
+  (400/E2400 com o prefixo): o cliente tenta os 42 e depois o Id completo.
+- A numeração é **uma só para os dois leiautes**. Como não há fonte sobre E0014 entre `/SefinNacional` e `/v2`, a
+  revisão leva a versão (a emissão recusa se ela mudou) e, ao emitir numa versão diferente da última emissão daquela
+  numeração, o app consulta antes a DPS na base da versão anterior (`app._dps_em_outra_versao`).
 
 ### Leiaute e regras da Sefin (Anexo I — ver `dps.py`)
 - `tpEmit=1`: **não enviar** `prest/xNome` nem `prest/end` (E0121).
 - ME/EPP (`opSimpNac=3`): exige `regApTribSN`; **não pode** `indTotTrib` (E0712) → enviar `pTotTribSN`.
 - `pAliq`: só em cenários específicos (E0617/E0619/…); por padrão **vazio** (alíquota parametrizada pelo município).
 - Exportação (`tribISSQN=3`): sem retenção e sem `pAliq`; `regEspTrib=0` (E0172); **NBS obrigatório** (E0318);
-  **comExt obrigatório** (E0330), com `vServMoeda` informado **a cada emissão**; valores "0/00 – Desconhecido" são rejeitados.
+  **comExt obrigatório** (E0330); valores "0/00 – Desconhecido" são rejeitados. O valor em moeda estrangeira é pedido
+  **a cada emissão** (PTAX, Histórico), mas **só vai na nota no 1.01** (`vServMoeda`): o 1.02 não tem esse campo.
+  No 1.02, `nDI`/`nRE` viram `nDUIMP` (15)/`nDUE` (14) e a exportação leva o grupo `IBSCBS` com CST 410 e
+  cClassTrib 410004 (sem `cIndOp` nem `gIBSCBS`), a partir da competência 01/2026 (E0850).
 - `cPaisResult`: obrigatório na exportação **prestada no Brasil** para tomador no exterior (E0590); **proibido** se a
   prestação for no exterior (E0591).
 - Tomador do exterior: `NIF` **ou** `cNaoNIF` (1/2; nunca 0), `end/endExt` (cPais ≠ BR, cEndPost, xCidade, xEstProvReg);
@@ -148,8 +158,9 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 
-- **XSD oficial com `^...$` nos patterns**: em XSD isso é literal. Removido na cópia local (`tiposSimples_v1.01.xsd`).
-  Se atualizar os XSDs, reaplique: `sed -E 's/pattern value="\^([^"]*)\$"/pattern value="\1"/'`.
+- **XSD oficial com `^...$` nos patterns**: em XSD isso é literal. Removido na cópia local
+  (`xsd/1.01/tiposSimples_v1.01.xsd`). Se atualizar os XSDs 1.01, reaplique:
+  `sed -E 's/pattern value="\^([^"]*)\$"/pattern value="\1"/'`. Os XSDs 1.02 não têm o problema.
 - **C14N do lxml em subárvore** (`etree.tostring(sub, method="c14n")`) emite `xmlns=""` espúrios com libxml2 2.14
   → assinatura inválida (E0714). Use `certificado.c14n()` (canonicaliza uma cópia isolada).
 - **signxml** não serve: no modo sem prefixo cria elementos fora do namespace ds. A assinatura é feita à mão em
@@ -207,8 +218,11 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   como lista rótulo→valor. Ligaduras "fi/fl" somem em alguns PDFs: `util.norm()` remove "fi"/"fl" dos dois lados.
 - **API de DANFSe oficial foi suspensa (03/08/2026)**: o app gera o PDF localmente (`danfse.py`), página única, A4,
   com "NFS-e SEM VALIDADE JURÍDICA" quando `tpAmb=2`.
-- Endpoints da Sefin: produção `https://sefin.nfse.gov.br/SefinNacional`, restrita
-  `https://sefin.producaorestrita.nfse.gov.br/SefinNacional`. Corpo: `{"dpsXmlGZipB64": ...}` com **mTLS**.
+- Endpoints da Sefin, por **(ambiente, versão do leiaute)** (`sefin.base_sefin`): Produção 1.01
+  `https://sefin.nfse.gov.br/SefinNacional`, Produção 1.02 `https://sefin.nfse.gov.br/v2`, Produção restrita
+  `https://sefin.producaorestrita.nfse.gov.br/SefinNacional` (base única, **só aceita 1.02**). Corpo:
+  `{"dpsXmlGZipB64": ...}` com **mTLS**. `SefinClient` exige `versao=` (sem padrão). "Testar conexão" usa GET (HEAD
+  não traz corpo) e aceita 400/E2400 como certificado aceito.
 
 ## Empacotamento e releases
 
@@ -261,11 +275,14 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   retrato (`chore(monitor): ...`). Não atualize o retrato sem revisar: ele é o registro do que o código já cobre.
 - **NT 009** (leiaute 1.02): em Produção desde 08/12/2026 num endpoint próprio (`https://sefin.nfse.gov.br/v2`, só
   1.02), em paralelo com `/SefinNacional` (só 1.01, sem data de desligamento). A **Produção restrita aceita só 1.02**
-  desde 07/12/2026 (E1235 para a DPS 1.01 do app). A migração está planejada em `docs/leiaute-102/plano.md` (#27).
-  Até lá, o app não emite os grupos afetados (`IBSCBS`, `vDedRed`/`gReeRepRes` → `vAjusteBC`, códigos 99.02–99.04);
-  só **lê** notas de outros emissores, aceitando os dois nomes (`vDedRed`/`vAjusteBC`, `vCalcDR`/`vCalcAjusteBCISSQN`).
-- Mudança anunciada a acompanhar: **CNPJ alfanumérico**. O XSD v1.01 ainda exige `[0-9]{14}` e o app trata CNPJ como
-  dígitos (`util.digits`, `cnpj_valido`); quando o esquema mudar, isso precisará ser revisto.
+  desde 07/12/2026. O app **emite em 1.02** (Fase A de `docs/leiaute-102/plano.md`, #27); as fases seguintes (IBS/CBS
+  no template, release 4 do Simples, DANFSe v2.1) estão no plano. O app não emite `vDedRed`/`gReeRepRes` →
+  `vAjusteBC` nem códigos 99.02–99.04; só **lê** notas de outros emissores, aceitando os dois nomes
+  (`vDedRed`/`vAjusteBC`, `vCalcDR`/`vCalcAjusteBCISSQN`).
+- **CNPJ alfanumérico** (NFS-e desde 10/08/2026; `TSCNPJ = [0-9A-Z]{14}` no 1.02, só números no 1.01): documentos e
+  chaves passam por `util.doc` (nunca `util.digits`, que apaga as letras); `util.cnpj_valido` calcula o DV com
+  `ord(c) - 48`. A chave de acesso do 1.02 também pode ter letras (`util.chave_valida`, `util.documento_da_chave`).
+  Falta a leitura do CNPJ alfanumérico no certificado (Fase D do plano do leiaute 1.02).
 
 ## Planos em andamento (`docs/`)
 

@@ -119,7 +119,7 @@ venda do Banco Central. Confirme com o seu contador qual taxa usar.
 |---|---|
 | Importação de PDF | Lê a chave de acesso e os campos do DANFSe (v1.0/v2.0) ou da impressão da Consulta Pública. Os códigos IBGE vêm da chave e da API do IBGE. Se houver certificado, baixa o **XML oficial** pela chave (`GET /nfse/{chave}`), que é mais fiel. |
 | Importação de XML | Copia exatamente a DPS original (`infDPS`). |
-| DPS | Leiaute v1.01, validada contra o XSD oficial (`src/easy_nfse/xsd`). |
+| DPS | Leiaute 1.02 (NT 009), validada contra o XSD oficial (`src/easy_nfse/xsd/1.02`). |
 | Assinatura | XMLDSig *enveloped*, RSA-SHA256, C14N 1.0, sem o prefixo `ds:`. |
 | Envio | `POST /nfse` com mTLS e o corpo `{"dpsXmlGZipB64": ...}`. |
 | PDF (DANFSe) | Gerado pelo app no layout **DANFSe v2.0** (NT 008/2026), porque a API oficial de DANFSe foi suspensa em 03/08/2026. Fica salvo em `data/emissoes/` e disponível no resultado da emissão e no histórico. O histórico também gera o PDF de qualquer XML de NFS-e. |
