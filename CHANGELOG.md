@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.9.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.8.1...easy-nfse-v1.9.0) (2026-12-14)
+
+
+### Funcionalidades
+
+* **danfse:** DANFSe v2.1 conforme a NT 008 v1.03 ([10c693f](https://github.com/LukastBorges/easy-nfse/commit/10c693fca68f29f23e03c06aacd118c61205cec7)), closes [#27](https://github.com/LukastBorges/easy-nfse/issues/27)
+* **danfse:** DANFSe v2.1 conforme a NT 008 v1.03 (Fase E) ([cb59484](https://github.com/LukastBorges/easy-nfse/commit/cb59484b6c5a72b39802eb774286f88ad24df291))
+* **importador:** ler o DANFSe v2.1 ([7723210](https://github.com/LukastBorges/easy-nfse/commit/7723210f564bd17a16d478c9fc952a742378bf25)), closes [#27](https://github.com/LukastBorges/easy-nfse/issues/27)
+
+
+### Documentação
+
+* **agents:** número do PR da Fase E no plano do leiaute ([7078fa7](https://github.com/LukastBorges/easy-nfse/commit/7078fa71a147015d1d0749e582f30d68b0cba0b9))
+* **agents:** registrar o DANFSe v2.1 ([c8c9217](https://github.com/LukastBorges/easy-nfse/commit/c8c9217709eb6f6b93f04ada77a64bd00911c510))
+
 ## [1.8.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.8.0...easy-nfse-v1.8.1) (2026-12-14)
 
 
