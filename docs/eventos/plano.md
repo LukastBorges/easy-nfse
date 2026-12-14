@@ -23,7 +23,7 @@ para o `AGENTS.md`).
 
 | Fase | Situação | PR |
 |---|---|---|
-| 0 — fundação | aguardando a Fase A da #27 | — |
+| 0 — fundação | feita (branch `feat/eventos-fase-0`; o script opcional T0.7 ficou para quando o dono quiser conferir o contrato) | — |
 | F1 — situação da nota | pendente | — |
 | F2 — cancelamento e análise fiscal | pendente | — |
 | F3 — substituição | pendente | — |
