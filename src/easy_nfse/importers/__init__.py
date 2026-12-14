@@ -6,7 +6,8 @@ import re
 
 from .. import ibge, storage
 from ..models import Endereco, Origem, Prestador, Servico, Template, Tomador, Tributacao
-from ..util import digits, empty_if_dash, fmt_doc, fmt_money, norm, parse_money, parse_percent, split_municipio_uf
+from ..util import (CHAVE_RE, chave_valida, cnpj_valido, digits, doc, documento_da_chave, empty_if_dash,
+                    fmt_doc, fmt_money, norm, parse_money, parse_percent, split_municipio_uf)
 from .. import dominios
 from . import danfse_pdf, nfse_xml
 
@@ -126,15 +127,16 @@ def _de_campos(campos: dict[str, str], texto: str) -> dict:
     g = lambda k: empty_if_dash(campos.get(k, ""))  # noqa: E731
     avisos: list[str] = []
 
-    chave = digits(g("ident.chave"))
-    if len(chave) != 50:
-        m = re.search(r"(?<!\d)\d{50}(?!\d)", texto.replace(" ", ""))
-        chave = m.group(0) if m else ""
+    # a chave do leiaute 1.02 pode ter letras (CNPJ alfanumérico e código aleatório): nada de digits() aqui
+    chave = doc(g("ident.chave"))
+    if not chave_valida(chave):
+        m = re.search(rf"(?<![0-9A-Z])({CHAVE_RE.pattern})(?![0-9A-Z])", texto.replace(" ", ""))
+        chave = m.group(1) if m else ""
 
     # --- prestador ---------------------------------------------------------------
-    doc = digits(g("prest.doc"))
-    if not doc and chave:
-        doc = chave[9:23] if chave[8] == "2" else chave[12:23]
+    doc_p = doc(g("prest.doc"))
+    if not doc_p and chave:
+        doc_p = documento_da_chave(chave)
     simples = g("prest.simples")
     op = _op_simp_nac(simples)
     if not op:
@@ -150,8 +152,8 @@ def _de_campos(campos: dict[str, str], texto: str) -> dict:
         cod_prest, _ = _municipio(mun_prest_txt, avisos, "prestador")
     nome_mun, uf_mun = split_municipio_uf(mun_prest_txt)
     prestador = Prestador(
-        tipo_doc="CPF" if len(doc) == 11 else "CNPJ",
-        documento=doc,
+        tipo_doc="CPF" if len(doc_p) == 11 else "CNPJ",
+        documento=doc_p,
         nome=re.sub(r"^[\d.]+\s+", "", g("prest.nome")) if op == "2" else g("prest.nome"),
         im=g("prest.im"),
         fone=digits(g("prest.fone").split("(tel:")[0]),
@@ -169,10 +171,12 @@ def _de_campos(campos: dict[str, str], texto: str) -> dict:
     # --- tomador -------------------------------------------------------------------
     tomador = None
     doc_txt = g("toma.doc")
-    doc_t = digits(doc_txt)
+    doc_t = doc(doc_txt)
     end = _endereco(g("toma.endereco_lista") or g("toma.endereco"))
     mun_txt = g("toma.municipio") or g("toma.municipio_uf") or end.get("municipio", "")
-    if len(doc_t) in (11, 14) and not re.search(r"[A-Za-z]", doc_txt):
+    # CPF/CNPJ numérico como sempre; CNPJ alfanumérico (tem letras, como um NIF) só se o dígito verificador conferir
+    numerico = doc_t.isdigit() and len(doc_t) in (11, 14) and not re.search(r"[A-Za-z]", doc_txt)
+    if numerico or (len(doc_t) == 14 and not doc_t.isdigit() and cnpj_valido(doc_t)):
         ibge_cep_t = g("toma.ibge_cep")
         cep = digits(g("toma.cep")) or end.get("cep", "")
         cod_mun_t = ""
@@ -385,9 +389,9 @@ def de_arquivo(data: bytes, nome_arquivo: str, baixar_xml=None) -> Template:
 
 
 def de_chave(chave: str, baixar_xml) -> Template:
-    chave = digits(chave)
-    if len(chave) != 50:
-        raise ImportacaoError("A chave de acesso deve ter 50 dígitos.")
+    chave = doc(chave)
+    if not chave_valida(chave):
+        raise ImportacaoError("A chave de acesso deve ter 50 caracteres (números e, nas notas novas, letras).")
     try:
         kwargs = nfse_xml.parse(baixar_xml(chave))
     except nfse_xml.XMLImportError as exc:

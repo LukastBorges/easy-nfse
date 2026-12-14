@@ -31,7 +31,7 @@
   <label class="relative min-w-0 flex-1">
     <span class="sr-only">Chave de acesso da nota</span>
     <span class="pointer-events-none absolute inset-y-0 left-3 flex items-center text-apagado">{{ icone('key') }}</span>
-    <input name="chave" class="input pl-9 font-mono text-xs placeholder:font-sans placeholder:text-sm" placeholder="…ou cole a chave de acesso (50 dígitos) para buscar a nota na Sefin" inputmode="numeric" required>
+    <input name="chave" class="input pl-9 font-mono text-xs placeholder:font-sans placeholder:text-sm" placeholder="…ou cole a chave de acesso (50 caracteres) para buscar a nota na Sefin" autocapitalize="characters" spellcheck="false" required>
   </label>
   <button class="btn-ghost shrink-0">Buscar nota</button>
 </form>

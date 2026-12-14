@@ -390,3 +390,71 @@ def test_emitir_recusa_se_o_leiaute_mudou(monkeypatch, dados):  # L7(a)
         "competencia": "2026-12-01", "valor": "10", "descricao": "x", "n_dps": "1", "ambiente": "2",
         "versao": "1.01", "tomador_id": "sem"})
     assert "O leiaute mudou desde a revisão" in r.text
+
+
+# --- leitura de notas 1.02 (TA.6, L9, L10) ----------------------------------------------
+
+CHAVE_102 = "310620021" + CNPJ + "0" * 22 + "AB9Z" + "7"  # código aleatório com letras
+
+
+def nfse_102(dps_root, chave=CHAVE_102, v_fatura: str | None = None, ind_dest: str | None = None) -> bytes:
+    """NFS-e 1.02 sintética em volta de uma DPS 1.02 (sem assinatura)."""
+    n = dps.NS
+    inf_dps = dps_root.find(f"{{{n}}}infDPS")
+    if v_fatura:  # vFatura fica logo depois de tpMoeda
+        moeda = inf_dps.find(f"{{{n}}}serv/{{{n}}}comExt/{{{n}}}tpMoeda")
+        el = etree.Element(f"{{{n}}}vFatura")
+        el.text = v_fatura
+        moeda.addnext(el)
+    if ind_dest:
+        inf_dps.find(f"{{{n}}}indDest").text = ind_dest
+    nfse = etree.Element(f"{{{n}}}NFSe", nsmap={None: n}, versao="1.02")
+    inf = etree.SubElement(nfse, f"{{{n}}}infNFSe", Id="NFS" + chave)
+    for tag, val in [("xLocEmi", "Belo Horizonte"), ("xLocPrestacao", "Belo Horizonte"), ("nNFSe", "7"),
+                     ("xTribNac", "Análise e desenvolvimento de sistemas"), ("verAplic", "x"), ("ambGer", "2"),
+                     ("tpEmis", "1"), ("cStat", "100"), ("dhProc", "2026-12-14T10:00:00-03:00"), ("nDFSe", "1")]:
+        etree.SubElement(inf, f"{{{n}}}{tag}").text = val
+    emit = etree.SubElement(inf, f"{{{n}}}emit")
+    etree.SubElement(emit, f"{{{n}}}CNPJ").text = CNPJ
+    etree.SubElement(emit, f"{{{n}}}xNome").text = "EMPRESA TESTE LTDA"
+    etree.SubElement(etree.SubElement(inf, f"{{{n}}}valores"), f"{{{n}}}vLiq").text = "27500.00"
+    inf.append(dps_root)
+    return etree.tostring(nfse)
+
+
+def test_importa_xml_102():  # L10: vFatura no lugar de vServMoeda, chave com letras
+    from easy_nfse.importers import nfse_xml
+    root, _ = dps.montar(exportacao(com_ext=ComercioExterior(mov_temp_bens="2", n_duimp="A" * 15)), emissao())
+    kw = nfse_xml.parse(nfse_102(root, v_fatura="5000.00"))
+    assert kw["origem"].chave_acesso == CHAVE_102
+    assert kw["origem"].valor_moeda == "5000.00"
+    assert kw["com_ext"].n_duimp == "A" * 15
+    assert kw["tomador"].c_nao_nif == "1"
+    assert not any("destinatário" in a for a in kw["avisos"])
+
+
+def test_importa_xml_102_com_destinatario_avisa():  # L10
+    from easy_nfse.importers import nfse_xml
+    root, _ = dps.montar(exportacao(), emissao())
+    kw = nfse_xml.parse(nfse_102(root, ind_dest="1"))
+    assert any("destinatário" in a for a in kw["avisos"])
+
+
+def test_importa_pela_chave_102(dados):  # TA.6: a chave com letras chega inteira à Sefin
+    from easy_nfse import importers
+    root, _ = dps.montar(exportacao(), emissao())
+    pedidas = []
+
+    def baixar(chave):
+        pedidas.append(chave)
+        return nfse_102(root)
+
+    t = importers.de_chave(" " + CHAVE_102.lower() + " ", baixar)
+    assert pedidas == [CHAVE_102]
+    assert t.origem.chave_acesso == CHAVE_102
+
+
+def test_chave_invalida_recusada():
+    from easy_nfse import importers
+    with pytest.raises(importers.ImportacaoError, match="50 caracteres"):
+        importers.de_chave("123", lambda c: b"")
