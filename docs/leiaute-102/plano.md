@@ -11,9 +11,9 @@ para o `AGENTS.md`).
 
 | Fase | Situação | PR |
 |---|---|---|
-| A — emitir em 1.02 | em andamento (branch `feat/leiaute-102-fase-a`) | — |
+| A — emitir em 1.02 | feita | #31 |
 | G1 — roteiro do dono na restrita | feito (14/12/2026): exportação 1.02 com IBS/CBS aceita, chave com letras, importação pela chave e teste de conexão OK; operação interna do Simples sem IBS/CBS aceita (E0855 não aplicada); repetir depois da release 4 | — |
-| D — CNPJ alfanumérico | pendente | — |
+| D — CNPJ alfanumérico | feita (branch `feat/leiaute-102-fase-d`) | — |
 | B — IBS/CBS no template | pendente | — |
 | E — DANFSe v2.1 | pendente | — |
 | F — monitor e fechamento da #26 | pendente | — |
@@ -152,12 +152,11 @@ condominios?, valores` → `valores/trib`: `CST`, `cClassTrib`, `gIBSCBS?`. É o
   ```
   CST 410 = "Imunidade e não incidência" (não exige tributação). **Sem `cIndOp`** (E0859) e **sem `gIBSCBS`**
   (E0961), porque `ind_gIBSCBS = 0`. [tabela cClassTrib do portal DF-e (SVRS), A1 E0859/E0961]
-  - **cClassTrib: 410004 é o padrão provisório** ("Exportações de bens e serviços, observado o art. 8º da Lei
-    Complementar nº 214, de 2025"). O **410027** também pode servir: o nome completo fala de serviços vinculados à
-    exportação de bens materiais, mas o nome reduzido é "Exportação de serviço ou de bem imaterial" e o texto legal
-    citado é o art. 92 da LC 214, cujo inciso I é "o fornecimento para residente ou domiciliado no exterior e consumo
-    no exterior" (o caso do dono). A tabela é ambígua: **o dono confirma com o contador** (dúvida 11.10). Por isso o
-    `cClassTrib` do perfil exportação é **editável** (lista com os dois e explicação curta); a estrutura é a mesma.
+  - **cClassTrib: 410004** ("Exportações de bens e serviços, observado o art. 8º da Lei Complementar nº 214, de
+    2025"), **confirmado pelo dono** em 14/12/2026 (dúvida 11.10). O perfil exportação usa esse valor fixo; outra
+    classificação vai pelo perfil manual (R-IBS-4). Registro: o 410027 parecia possível (nome reduzido "Exportação de
+    serviço ou de bem imaterial", art. 92 da LC 214), mas o nome completo fala de serviços vinculados à exportação de
+    bens materiais.
 - **R-IBS-3** **Operação interna tributada integralmente** (tomador no Brasil, serviço comum): CST `000`, cClassTrib
   `000001` ("Situações tributadas integralmente pelo IBS e CBS"), **com `cIndOp`** obrigatório (E0860). `cIndOp` vem
   do template; o padrão sugerido para TI é `100301` (local = domicílio do adquirente); para licenciamento (1.05),
@@ -284,7 +283,7 @@ Pré-requisito do plano de eventos (cancelamento e substituição só se testam 
   da home, checklist, `pagina_emissao`, `salvar`) passa a receber `versao_emissao(cfg)`.
   **IBSCBS na Fase A:** só o perfil exportação (`tribISSQN = 3` → R-IBS-2 com 410004 fixo, respeitando a E0850) é
   enviado, sem campo novo no template. Os demais casos **não** enviam o grupo até a Fase B (que traz o modelo, o
-  `cIndOp`, a E0239 local e a escolha 410004/410027).
+  `cIndOp` e a E0239 local).
 - **TA.9 Documento alfanumérico (núcleo)** — `util.doc`, `util.cnpj_valido` (R-CNPJ-1), `util.fmt_doc` (R-CNPJ-2),
   `app._normalizar_prestador`/`_normalizar_tomador`, `dps.id_dps`, `dps.validar_prestador`/`validar_tomador` e os
   `digits()` de documento em `dps.montar`. Sem isso as letras somem ao salvar e a emissão 1.02 com CNPJ
@@ -335,9 +334,8 @@ Pré-requisito do plano de eventos (cancelamento e substituição só se testam 
   de R-IBS-6.
 - **TB.2 Tela** — seção "IBS/CBS (reforma tributária)" em `template_form.html`: escolha do perfil (rádios com texto
   curto: "Exportação de serviço — imune (CST 410)", "Tributação integral (CST 000 / 000001)", "Outra
-  classificação"); no perfil exportação, select do cClassTrib com 410004 (padrão) e 410027, cada um com a descrição
-  da R-IBS-2 e "confirme com seu contador"; `cIndOp` aparece no perfil integral (padrão sugerido pelo `cTribNac`:
-  R-IBS-3) e no manual.
+  classificação"); o perfil exportação não tem campos (CST 410 / 410004 fixos, R-IBS-2); `cIndOp` aparece no perfil
+  integral (padrão sugerido pelo `cTribNac`: R-IBS-3) e no manual.
   Pendência do template (checklist) quando o perfil não combina com `tribISSQN` (ex.: exportação com perfil integral).
 - **TB.3 Validação** — R-IBS-2…4 em `validar_template` (ramo 1.02); E0239 local (R-IBS-3).
 - **TB.4 Leitura** — `importers/nfse_xml`: preencher o perfil a partir do `IBSCBS` da nota importada (os dois
@@ -465,7 +463,7 @@ Agentes **não** executam esta seção (usa o certificado real).
 | 11.7 | E0244/E0245 (município do tomador × cadastro) estão em vigor? (colunas em branco no Anexo, NT diz que sim) | só mensagem | ocorrências reais |
 | 11.8 | `GET/HEAD /dps/{id}` com 42 ou 45 caracteres em cada base | tenta 42 e depois 45 (R-VER-3) | G1 passo 1 |
 | 11.9 | O subitem exato do dono (1.01–1.09) define 01/01 ou 01/03/2027 | o perfil de IBS/CBS é o mesmo (exportação) | conferir o `cTribNac` do template |
-| 11.10 | cClassTrib da exportação de TI: 410004 ou 410027? (a tabela oficial é ambígua, ver R-IBS-2) | 410004 por padrão, editável | dono + contador; G1 com os dois |
+| 11.10 | cClassTrib da exportação de TI: 410004 ou 410027? | **Resolvida: 410004**, confirmado pelo dono em 14/12/2026 | — |
 | 11.11 | A release 4 vale já em 24/12 para competências de 12/2026 ou só a partir de 2027? | Fase C presa a G3 | XSD/Anexo da release 4 |
 
 ## 12. Ligação com o plano de eventos

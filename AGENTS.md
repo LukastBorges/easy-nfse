@@ -288,7 +288,8 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 - **CNPJ alfanumérico** (NFS-e desde 10/08/2026; `TSCNPJ = [0-9A-Z]{14}` no 1.02, só números no 1.01): documentos e
   chaves passam por `util.doc` (nunca `util.digits`, que apaga as letras); `util.cnpj_valido` calcula o DV com
   `ord(c) - 48`. A chave de acesso do 1.02 também pode ter letras (`util.chave_valida`, `util.documento_da_chave`).
-  Falta a leitura do CNPJ alfanumérico no certificado (Fase D do plano do leiaute 1.02).
+  O certificado lê o CNPJ do OtherName ICP-Brasil decodificando a string DER (`certificado._texto_der`): os bytes
+  brutos têm tag e tamanho na frente, e limpar com `\D` apagaria as letras.
 
 ## Planos em andamento (`docs/`)
 

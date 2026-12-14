@@ -178,8 +178,7 @@ def _dec(value: str | Decimal) -> str:
 
 
 # IBS/CBS da exportação de serviço (docs/leiaute-102/plano.md, R-IBS-2): CST 410 (imunidade e não incidência) e
-# cClassTrib 410004 (exportações de bens e serviços). Sem cIndOp (E0859) e sem gIBSCBS (E0961). A escolha entre
-# 410004 e 410027 fica com o dono e o contador (Fase B do plano); até lá, o padrão.
+# cClassTrib 410004 (exportações de bens e serviços), confirmado pelo dono. Sem cIndOp (E0859) e sem gIBSCBS (E0961).
 IBSCBS_EXPORTACAO = ("410", "410004")
 INICIO_IBSCBS = date(2026, 1, 1)  # E0850: só a partir desta competência
 

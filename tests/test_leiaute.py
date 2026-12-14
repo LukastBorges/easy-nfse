@@ -486,3 +486,66 @@ def test_danfse_de_nota_101_continua_igual():
     texto = _texto_pdf(danfse.gerar(nfse_102(root, chave="3" * 50).replace(b'versao="1.02"', b'versao="1.01"')))
     assert "NÃO IDENTIFICADO" in texto  # destinatário: nota 1.01 sem indDest
     assert "valor do serviço em moeda estrangeira" in texto
+
+
+# --- Fase D: CNPJ alfanumérico no resto do app (R-CNPJ-5, tabela da seção 7) ----------
+
+def _cert_com(othernames: list[tuple[str, bytes]], cn: str = "EMPRESA TESTE LTDA") -> Certificado:
+    key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, cn)])
+    now = dt.datetime.now(dt.timezone.utc)
+    b = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
+         .serial_number(1).not_valid_before(now).not_valid_after(now + dt.timedelta(days=30)))
+    if othernames:
+        b = b.add_extension(x509.SubjectAlternativeName(
+            [x509.OtherName(x509.ObjectIdentifier(oid), valor) for oid, valor in othernames]), False)
+    return Certificado(key=key, cert=b.sign(key, hashes.SHA256()), chain=[])
+
+
+CNPJ_ALFA = "12ABC34501DE35"
+
+
+@pytest.mark.parametrize("valor", [
+    b"\x04\x0e" + CNPJ_ALFA.encode(),  # OCTET STRING
+    b"\x13\x0e" + CNPJ_ALFA.encode(),  # PrintableString
+    b"\x0c\x0e" + CNPJ_ALFA.encode(),  # UTF8String
+    b"\xa0\x10\x04\x0e" + CNPJ_ALFA.encode(),  # [0] EXPLICIT em volta
+])
+def test_certificado_com_cnpj_alfanumerico(valor):  # R-CNPJ-5: decodifica a string DER, não apaga letras
+    assert _cert_com([("2.16.76.1.3.3", valor)]).documento == CNPJ_ALFA
+
+
+def test_certificado_com_cnpj_numerico_continua_igual():
+    assert _cert_com([("2.16.76.1.3.3", b"\x04\x0e" + CNPJ.encode())]).documento == CNPJ
+
+
+def test_certificado_e_cpf():  # nascimento (8) + CPF (11) + NIS (11) + RG...
+    valor = b"01011990" + b"52998224725" + b"0" * 11 + b"123456789012345" + b"SSPMG"
+    cert = _cert_com([("2.16.76.1.3.1", b"\x04" + bytes([len(valor)]) + valor)])
+    assert cert.documento == "52998224725"
+
+
+def test_certificado_sem_othername_usa_o_cn():
+    assert _cert_com([], cn=f"EMPRESA X:{CNPJ_ALFA.lower()}").documento == CNPJ_ALFA
+    assert _cert_com([], cn="PESSOA:52998224725").documento == "52998224725"
+
+
+def test_cadastro_preserva_cnpj_alfanumerico():  # tabela da Fase D: _normalizar_* usava digits()
+    p = Prestador(documento="12.abc.345/01de-35", cod_municipio="3106200", municipio="Belo Horizonte/MG")
+    webapp._normalizar_prestador(p)
+    assert p.documento == CNPJ_ALFA
+    to = Tomador(tipo_doc="CNPJ", documento="12.abc.345/01de-35", nome="Cliente")
+    webapp._normalizar_tomador(to)
+    assert to.documento == CNPJ_ALFA
+
+
+def test_tomador_com_cnpj_alfanumerico_na_dps_102():
+    t = exportacao(
+        tomador=Tomador(id="t2", tipo_doc="CNPJ", documento=CNPJ_ALFA, nome="Cliente Novo",
+                        endereco=Endereco(cep="30130010", cod_municipio="3106200", logradouro="Av. Afonso Pena",
+                                          numero="1", bairro="Centro")),
+        tributacao=Tributacao(trib_issqn="1", p_tot_trib_sn="6.00"),
+        servico=Servico(c_trib_nac="010101", cod_municipio_prestacao="3106200", descricao="x"))
+    assert not dps.validar_tomador(t.tomador)
+    root, _ = dps.montar(t, emissao(valor_moeda=None))
+    assert root.findtext("n:infDPS/n:toma/n:CNPJ", namespaces=NS) == CNPJ_ALFA
