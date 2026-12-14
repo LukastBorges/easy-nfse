@@ -305,9 +305,15 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 
 ## Monitor da documentação oficial
 
-- `monitor-nfse.yml` roda toda segunda-feira e compara gov.br/nfse (documentação atual, RTC, notas técnicas, anúncios
-  de implantação, APIs e o conteúdo dos XSDs v1.01) com `.github/nfse-monitor/estado.json`. Mudou → abre/atualiza uma
-  issue com o rótulo `nfse-monitor`, contendo o relatório e o que revisar.
+- `monitor-nfse.yml` roda toda segunda-feira e compara gov.br/nfse (documentação atual, RTC, Produção restrita, notas
+  técnicas, anúncios de implantação, cronograma da NT 009, notícias, APIs e o conteúdo dos XSDs 1.01 e 1.02) com
+  `.github/nfse-monitor/estado.json`. Mudou → abre/atualiza uma issue com o rótulo `nfse-monitor`, contendo o relatório
+  e o que revisar. Fonte fora do ar sai com código 2: a issue ainda é atualizada com as outras e a execução falha no fim.
+- Formato do retrato: documentos por **título** → `{href, sha256}` (renomear com o mesmo conteúdo não é mudança;
+  conteúdo novo com o mesmo nome é); tabelas (anúncios, cronograma) por **primeira coluna** → "Coluna: texto | …";
+  `xsd-v1.01`/`xsd-v1.02` → hash de cada esquema (o 1.01 com o patch de `^`/`$`, para bater com a cópia local). O zip
+  de cada versão é achado pela versão no endereço. Retrato no formato antigo (listas) é convertido ao comparar.
+  Testes sem rede em `tests/test_monitor.py` (HTML e zips sintéticos, `httpx.MockTransport`).
 - Ao resolver uma issue dessas: ajuste o código, rode `uv run python scripts/monitor_nfse.py --atualizar` e commite o
   retrato (`chore(monitor): ...`). Não atualize o retrato sem revisar: ele é o registro do que o código já cobre.
 - **NT 009** (leiaute 1.02): em Produção desde 08/12/2026 num endpoint próprio (`https://sefin.nfse.gov.br/v2`, só
