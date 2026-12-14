@@ -229,8 +229,12 @@ def hx_redirect(url: str) -> Response:
     return Response(status_code=204, headers={"HX-Redirect": url})
 
 
+# Bases onde procurar uma nota pela chave: a chave não diz o ambiente nem a versão do leiaute (L3, L4)
+BASES_CONSULTA = (("1", "1.02"), ("1", "1.01"), ("2", "1.02"))
+
+
 def baixar_xml(cfg: Config):
-    """Função que baixa o XML de uma NFS-e pela chave (produção; se falhar, produção restrita).
+    """Função que baixa o XML de uma NFS-e pela chave (Produção nas duas bases; se falhar, Produção restrita).
 
     Tenta cada certificado, primeiro os do emitente (o CNPJ/CPF dele faz parte da chave).
     """
@@ -241,9 +245,10 @@ def baixar_xml(cfg: Config):
     def baixar(chave: str) -> bytes:
         ultimo: Exception | None = None
         for c in sorted(certs, key=lambda c: not (c["documento"] and c["documento"] in chave)):
-            for amb in ("1", "2"):
+            for amb, versao in BASES_CONSULTA:
                 try:
-                    with SefinClient(abrir_certificado(cfg, c["id"]), amb, cfg.verificar_tls, timeout=30) as cli:
+                    with SefinClient(abrir_certificado(cfg, c["id"]), amb, versao=versao,
+                                     verificar_tls=cfg.verificar_tls, timeout=30) as cli:
                         return cli.consultar_nfse(chave)
                 except (SefinError, CertificadoError, httpx.HTTPError) as exc:
                     ultimo = exc
@@ -777,7 +782,8 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
 
     chave_num = Config.chave_numeracao(cfg.ambiente, digits(t.prestador.documento), cfg.serie)
     try:
-        with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, cfg.verificar_tls) as cli:
+        with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, versao=dps.VERSAO,
+                                                  verificar_tls=cfg.verificar_tls) as cli:
             try:
                 res = cli.emitir(xml)
             except SefinError as exc:
@@ -1037,11 +1043,12 @@ def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = For
 def testar_conexao(request: Request, cert_id: str):
     cfg = storage.load_config()
     try:
-        with SefinClient(abrir_certificado(cfg, cert_id), cfg.ambiente, cfg.verificar_tls, timeout=20) as cli:
-            status = cli.testar()
+        with SefinClient(abrir_certificado(cfg, cert_id), cfg.ambiente, versao=dps.VERSAO,
+                         verificar_tls=cfg.verificar_tls, timeout=20) as cli:
+            ok, status = cli.testar()
     except (CertificadoError, httpx.HTTPError) as exc:
         return render(request, "partials/teste.html", ok=False, msg=f"{type(exc).__name__}: {exc}")
-    if status in (200, 404):
+    if ok:
         return render(request, "partials/teste.html", ok=True, msg=f"Conexão mTLS OK (HTTP {status}).")
     return render(request, "partials/teste.html", ok=False,
                   msg=f"A Sefin respondeu HTTP {status}. Verifique se o certificado é ICP-Brasil válido.")
