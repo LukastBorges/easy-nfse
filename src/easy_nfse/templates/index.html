@@ -195,7 +195,9 @@
 
     <dl class="mt-5 flex items-end justify-between gap-3 border-t border-dashed border-borda pt-4">
       <div class="min-w-0">
-        <dt class="text-xs text-rotulo">{{ 'Última emissão' if ult else 'Valor de referência' }}</dt>
+        {# o selo da situação fica no rótulo: ao lado da data ele espremia o valor (que é cortado com "…") #}
+        <dt class="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-rotulo">{{ 'Última emissão' if ult else 'Valor de referência' }}
+          {%- if ult %} {{ selo_situacao(ult, (situacoes|default({})).get(ult.chave_acesso), mostrar_autorizada=False) }}{% endif %}</dt>
         <dd class="mt-1 truncate font-display text-[28px] leading-none text-texto tabular-nums">
           {%- set valor = (ult.valor if ult else t.ultimo_valor)|money -%}
           {% if valor %}<small class="mr-1 font-sans text-sm text-rotulo">R$</small>{{ valor|replace('R$', '')|trim }}{% else %}—{% endif %}
@@ -204,7 +206,7 @@
       <div class="shrink-0 text-right">
         <dt class="text-xs text-rotulo">{{ 'Competência' if ult else 'Origem' }}</dt>
         <dd class="mt-1 text-sm font-medium whitespace-nowrap text-texto-2">
-          {% if ult %}{{ ult.competencia[8:10] }}/{{ ult.competencia[5:7] }}/{{ ult.competencia[:4] }} {{ selo_situacao(ult, (situacoes|default({})).get(ult.chave_acesso), mostrar_autorizada=False) }}
+          {% if ult %}{{ ult.competencia[8:10] }}/{{ ult.competencia[5:7] }}/{{ ult.competencia[:4] }}
           {% else %}NFS-e {{ t.origem.numero_nfse or 'importada' }}{% endif %}
         </dd>
       </div>
