@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.6.0...easy-nfse-v1.6.1) (2026-12-14)
+
+
+### Correções
+
+* **ui:** versionar a URL dos scripts para o navegador não usar o app.js velho ([fc0efe5](https://github.com/LukastBorges/easy-nfse/commit/fc0efe5666666dfd030b86997e2dc488ea61885f))
+
 ## [1.6.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.5.1...easy-nfse-v1.6.0) (2026-12-14)
 
 
