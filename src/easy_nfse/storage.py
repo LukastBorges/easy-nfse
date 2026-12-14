@@ -393,15 +393,28 @@ def save_emissao(e: Emissao, dps_xml: bytes | None, nfse_xml: bytes | None, resp
         return e
 
 
-def list_emissoes() -> list[Emissao]:
+def _linhas_emissoes() -> list[Emissao]:
+    """As linhas de emissoes.jsonl, da última gravada para a primeira."""
     if not EMISSOES_LOG.exists():
         return []
     items = [Emissao.model_validate_json(line) for line in EMISSOES_LOG.read_text(encoding="utf-8").splitlines() if line.strip()]
     return list(reversed(items))
 
 
+def _quando(e: Emissao) -> datetime:
+    """Data de emissão comparável (sem fuso, no horário local), para ordenar."""
+    return e.emitida_em.astimezone().replace(tzinfo=None) if e.emitida_em.tzinfo else e.emitida_em
+
+
+def list_emissoes() -> list[Emissao]:
+    """Pela data de emissão, da mais recente para a mais antiga. A ordem do arquivo não serve: a sincronização
+    com o ADN acrescenta no fim notas emitidas antes. No empate, a linha gravada por último vem primeiro."""
+    return sorted(_linhas_emissoes(), key=_quando, reverse=True)
+
+
 def find_emissao(chave: str) -> Emissao | None:
-    return next((e for e in list_emissoes() if e.chave_acesso == chave), None)
+    """R-CHV-3: com a mesma chave em duas linhas, vale a gravada por último (não a de data mais recente)."""
+    return next((e for e in _linhas_emissoes() if e.chave_acesso == chave), None)
 
 
 def guardar_nfse_xml(e: Emissao, xml: bytes) -> None:

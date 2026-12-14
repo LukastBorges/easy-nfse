@@ -174,7 +174,9 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   sempre 1.02). O certificado é o do documento da chave (`util.documento_da_chave`); raiz de CNPJ só como reserva.
 - O pedido (`eventos.montar_pedido`) é validado no XSD antes de assinar e assinado com `Certificado.assinar` (Signature
   irmã de `infPedReg`). Qualquer mudança precisa passar no teste com `xmlsec` de `tests/test_eventos.py`.
-- `emissoes.jsonl` continua só de acréscimo: campos novos de `Emissao` sempre com default.
+- `emissoes.jsonl` continua só de acréscimo: campos novos de `Emissao` sempre com default. A ordem do arquivo não é a
+  das notas (a sincronização acrescenta notas antigas): `storage.list_emissoes` ordena pela data de emissão (mais
+  recente primeiro), e `find_emissao` usa a ordem do arquivo (chave repetida: vale a linha gravada por último).
 - **Config gravado por thread**: o NSU do ADN é gravado em segundo plano. Toda gravação de config passa por
   `storage.atualizar_config(fn)` (carrega, aplica e grava sob `storage._trava`); nunca `load_config` → operação demorada →
   `save_config`, que apagaria o que a outra thread gravou.
