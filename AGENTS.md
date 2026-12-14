@@ -118,8 +118,13 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 - Exportação (`tribISSQN=3`): sem retenção e sem `pAliq`; `regEspTrib=0` (E0172); **NBS obrigatório** (E0318);
   **comExt obrigatório** (E0330); valores "0/00 – Desconhecido" são rejeitados. O valor em moeda estrangeira é pedido
   **a cada emissão** (PTAX, Histórico), mas **só vai na nota no 1.01** (`vServMoeda`): o 1.02 não tem esse campo.
-  No 1.02, `nDI`/`nRE` viram `nDUIMP` (15)/`nDUE` (14) e a exportação leva o grupo `IBSCBS` com CST 410 e
-  cClassTrib 410004 (sem `cIndOp` nem `gIBSCBS`), a partir da competência 01/2026 (E0850).
+  No 1.02, `nDI`/`nRE` viram `nDUIMP` (15)/`nDUE` (14).
+- **IBS/CBS** (`Template.ibscbs`, `dps.envia_ibscbs`/`classificacao_ibscbs`): perfil automático pela tributação do
+  ISSQN ou escolhido no template (exportação CST 410 / 410004, confirmado pelo dono; integral CST 000 / 000001 com
+  `cIndOp`; manual). O grupo vai na nota: nunca antes da competência 01/2026 (E0850); na exportação, sempre (MEI só a
+  partir da obrigação); nos demais casos, só a partir da obrigação do Ato Conjunto RFB/CGIBS 7/2026 (Simples:
+  01/2027, ou 03/2027 nos subitens 1.03, 1.05 e 1.09; Não Optante: 10/2026). Com `cIndOp` no endereço do adquirente
+  (100301, 100501), o tomador precisa de CPF/CNPJ e endereço no Brasil (E0239). O app não gera `gIBSCBS`.
 - `cPaisResult`: obrigatório na exportação **prestada no Brasil** para tomador no exterior (E0590); **proibido** se a
   prestação for no exterior (E0591).
 - Tomador do exterior: `NIF` **ou** `cNaoNIF` (1/2; nunca 0), `end/endExt` (cPais ≠ BR, cEndPost, xCidade, xEstProvReg);

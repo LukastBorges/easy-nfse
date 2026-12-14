@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from lxml import etree
 
-from ..models import ComercioExterior, Endereco, Origem, Prestador, Servico, Template, Tomador, Tributacao
+from ..models import ComercioExterior, Endereco, IbsCbs, Origem, Prestador, Servico, Template, Tomador, Tributacao
 from ..util import fmt_money, parse_money
 
 
@@ -132,8 +132,9 @@ def parse(data: bytes, arquivo: str = "") -> dict:
     ajuste_bc = _find(inf, "valores/vDedRed") is not None or _find(inf, "valores/vAjusteBC") is not None  # NT 009
     if _find(inf, "valores/trib/tribFed") is not None or ajuste_bc:
         avisos.append("A nota original tem tributação federal/deduções; esses grupos não são copiados.")
-    if _find(inf, "IBSCBS") is not None:
-        avisos.append("A nota original tem grupo IBS/CBS; ele não é copiado (opcional em 2026).")
+    ibscbs = _ibscbs(inf)
+    if ibscbs.perfil == "manual":
+        avisos.append("A classificação de IBS/CBS da nota original foi copiada para o template; confira-a.")
     if _txt(inf, "indDest") == "1" or _txt(inf, "IBSCBS/indDest") == "1":  # 1.02 na raiz; 1.01-RTC dentro do grupo
         avisos.append("A nota original tem um destinatário diferente do tomador; o app não envia destinatário "
                       "(nas novas emissões, o destinatário é o próprio tomador).")
@@ -146,6 +147,7 @@ def parse(data: bytes, arquivo: str = "") -> dict:
         servico=s,
         tributacao=tr,
         com_ext=com_ext,
+        ibscbs=ibscbs,
         origem=Origem(
             tipo="xml",
             arquivo=arquivo,
@@ -160,3 +162,17 @@ def parse(data: bytes, arquivo: str = "") -> dict:
         ultimo_valor_moeda=str(valor_moeda) if valor_moeda else "",
         avisos=avisos,
     )
+
+
+def _ibscbs(inf) -> IbsCbs:
+    """Classificação do IBS/CBS da nota: 1.02 em IBSCBS/valores/trib; 1.01 com RTC dentro de gIBSCBS."""
+    cst = _txt(inf, "IBSCBS/valores/trib/CST") or _txt(inf, "IBSCBS/valores/trib/gIBSCBS/CST")
+    cclass = _txt(inf, "IBSCBS/valores/trib/cClassTrib") or _txt(inf, "IBSCBS/valores/trib/gIBSCBS/cClassTrib")
+    ind_op = _txt(inf, "IBSCBS/cIndOp")
+    if not cst:
+        return IbsCbs()  # sem o grupo: automático pela tributação do ISSQN
+    if (cst, cclass) == ("410", "410004"):
+        return IbsCbs(perfil="exportacao")
+    if (cst, cclass) == ("000", "000001"):
+        return IbsCbs(perfil="integral", c_ind_op=ind_op)
+    return IbsCbs(perfil="manual", cst=cst, c_class_trib=cclass, c_ind_op=ind_op)

@@ -105,6 +105,31 @@
       A Sefin confere se o caso é mesmo exportação (erros E0529/E0530).</p>
   </section>
 
+  {# ---------------------------------------------------------------- IBS/CBS (leiaute 1.02) #}
+  {% set ib = t.ibscbs %}
+  <section class="card pousa p-6">
+    <h2 class="section-title flex items-center gap-2">{{ icone('receipt-tax', 'size-5 text-rotulo') }}IBS/CBS (reforma tributária)</h2>
+    <p class="mt-1 text-sm text-rotulo">Na exportação vai na nota desde já (imune, sem imposto). Nos demais casos, só a partir
+      da competência {{ obrigacao_ibscbs(t).strftime('%m/%Y') }}, quando passa a ser obrigatório para este prestador.</p>
+    <div class="mt-5 grid gap-4 sm:grid-cols-6">
+      {{ select('ibscbs.perfil', 'Classificação', PERFIS_IBSCBS, ib.perfil, cls='sm:col-span-4',
+                hint='No automático, hoje: ' ~ PERFIS_IBSCBS[perfil_ibscbs(t)] ~ '.') }}
+      <div class="sm:col-span-2" data-show-if="ibscbs.perfil:integral|manual">
+        {{ field('ibscbs.c_ind_op', 'Indicador da operação (cIndOp)', ib.c_ind_op, placeholder='vazio = sugerido',
+                 hint='Na tributação integral, vazio usa o sugerido pelo código de tributação (100301; licenciamento, 100501).') }}
+      </div>
+      <div class="sm:col-span-2" data-show-if="ibscbs.perfil:manual">
+        {{ field('ibscbs.cst', 'CST', ib.cst, placeholder='3 dígitos') }}
+      </div>
+      <div class="sm:col-span-2" data-show-if="ibscbs.perfil:manual">
+        {{ field('ibscbs.c_class_trib', 'cClassTrib', ib.c_class_trib, placeholder='6 dígitos',
+                 hint='Os 3 primeiros dígitos são o CST. Confira com seu contador.') }}
+      </div>
+    </div>
+    <p class="hint mt-4" data-show-if="ibscbs.perfil:manual">O app não preenche os grupos de tributação regular, diferimento
+      nem crédito presumido: classificações que os exijam não podem ser emitidas por aqui.</p>
+  </section>
+
   {# ---------------------------------------------------------------- comércio exterior #}
   <section class="card pousa p-6" data-show-if="tomador_id@tipo:NIF;tributacao.trib_issqn:3;servico.local_tipo:exterior">
     <h2 class="section-title flex items-center gap-2">{{ icone('world', 'size-5 text-rotulo') }}Comércio exterior</h2>

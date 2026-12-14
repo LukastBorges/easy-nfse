@@ -107,6 +107,8 @@ def validar_template(t: Template, versao: str) -> list[str]:
     erros = validar_prestador(p)
     if versao == "1.02" and p.op_simp_nac == "2" and s.c_trib_mun:
         erros.append("MEI não informa o código de tributação municipal: deixe o campo vazio no template (E0313).")
+    if versao == "1.02":
+        erros += _regras_ibscbs(t)
     if p.op_simp_nac == "3" and not tr.p_tot_trib_sn:
         erros.append("ME/EPP: informe o percentual aproximado de tributos do Simples Nacional.")
     if len(digits(s.c_trib_nac)) != 6:
@@ -182,10 +184,91 @@ def _dec(value: str | Decimal) -> str:
     return f"{Decimal(str(value).replace(',', '.')):.2f}"
 
 
-# IBS/CBS da exportação de serviço (docs/leiaute-102/plano.md, R-IBS-2): CST 410 (imunidade e não incidência) e
-# cClassTrib 410004 (exportações de bens e serviços), confirmado pelo dono. Sem cIndOp (E0859) e sem gIBSCBS (E0961).
+# --- IBS/CBS (docs/leiaute-102/plano.md, seção 3.3) ------------------------------------
+# Exportação (R-IBS-2): CST 410 (imunidade e não incidência) e cClassTrib 410004, confirmado pelo dono; sem cIndOp
+# (E0859) e sem gIBSCBS (E0961). Integral (R-IBS-3): CST 000 / 000001 com cIndOp (E0860).
 IBSCBS_EXPORTACAO = ("410", "410004")
+IBSCBS_INTEGRAL = ("000", "000001")
 INICIO_IBSCBS = date(2026, 1, 1)  # E0850: só a partir desta competência
+# cIndOp em que o local da operação é o endereço do adquirente: exigem tomador com CPF/CNPJ e endereço no Brasil (E0239)
+IND_OP_ADQUIRENTE = {"100301", "100501"}
+SUBITENS_MARCO = ("0103", "0105", "0109")  # TI com obrigação em 01/03/2027 (Ato Conjunto RFB/CGIBS 7/2026)
+PERFIS_IBSCBS = {
+    "": "Automático (pela tributação do ISSQN)",
+    "exportacao": "Exportação de serviço, imune (CST 410 / cClassTrib 410004)",
+    "integral": "Tributação integral (CST 000 / cClassTrib 000001)",
+    "manual": "Outra classificação",
+}
+
+
+def perfil_ibscbs(t: Template) -> str:
+    """Perfil efetivo (R-IBS-6): o escolhido ou, no automático, o que a tributação do ISSQN indica."""
+    if t.ibscbs.perfil:
+        return t.ibscbs.perfil
+    if t.tributacao.trib_issqn == "3":
+        return "exportacao"
+    if t.tributacao.trib_issqn == "1" and not t.tomador_exterior:
+        return "integral"
+    return "manual"
+
+
+def c_ind_op_sugerido(c_trib_nac: str) -> str:
+    """Anexo VIII (não vinculante): licenciamento (1.05) → 100501; demais serviços de TI → 100301."""
+    return "100501" if digits(c_trib_nac).startswith("0105") else "100301"
+
+
+def obrigacao_ibscbs(t: Template) -> date:
+    """Competência a partir da qual o IBS/CBS é obrigatório na NFS-e (Ato Conjunto RFB/CGIBS 4 e 7/2026)."""
+    marco = digits(t.servico.c_trib_nac)[:4] in SUBITENS_MARCO
+    if t.prestador.op_simp_nac in ("2", "3"):  # Simples Nacional (MEI e ME/EPP)
+        return date(2027, 3, 1) if marco else date(2027, 1, 1)
+    return date(2027, 3, 1) if marco else date(2026, 10, 1)
+
+
+def envia_ibscbs(t: Template, competencia: date, versao: str) -> bool:
+    """R-IBS-1: nunca antes de 01/2026 (E0850); exportação sempre (exceto MEI); o resto só a partir da obrigação.
+
+    Conferido na Produção restrita em 14/12/2026: a E0855 não recusa nota do Simples sem o grupo.
+    """
+    if versao != "1.02" or competencia < INICIO_IBSCBS:
+        return False
+    if perfil_ibscbs(t) == "exportacao" and t.prestador.op_simp_nac != "2":
+        return True
+    return competencia >= obrigacao_ibscbs(t)
+
+
+def classificacao_ibscbs(t: Template) -> tuple[str, str, str]:
+    """(CST, cClassTrib, cIndOp) que vão na nota; vazios no perfil manual não preenchido."""
+    perfil, ib = perfil_ibscbs(t), t.ibscbs
+    if perfil == "exportacao":
+        return (*IBSCBS_EXPORTACAO, "")
+    if perfil == "integral":
+        return (*IBSCBS_INTEGRAL, digits(ib.c_ind_op) or c_ind_op_sugerido(t.servico.c_trib_nac))
+    return digits(ib.cst), digits(ib.c_class_trib), digits(ib.c_ind_op)
+
+
+def _regras_ibscbs(t: Template) -> list[str]:
+    """Regras da classificação escolhida que valem sempre (as que dependem da competência ficam em `montar`)."""
+    erros = []
+    escolhido, trib = t.ibscbs.perfil, t.tributacao.trib_issqn
+    if escolhido == "exportacao" and trib != "3":
+        erros.append("IBS/CBS: o perfil de exportação é só para exportação de serviço (tributação do ISSQN).")
+    if escolhido == "integral" and trib == "3":
+        erros.append("IBS/CBS: exportação de serviço usa o perfil de exportação, não a tributação integral.")
+    cst, cclass, ind_op = classificacao_ibscbs(t)
+    if ind_op and len(ind_op) != 6:
+        erros.append("IBS/CBS: o código indicador da operação (cIndOp) tem 6 dígitos.")
+    if perfil_ibscbs(t) == "manual" and (cst or cclass):
+        if len(cst) != 3 or len(cclass) != 6:
+            erros.append("IBS/CBS: informe o CST (3 dígitos) e o cClassTrib (6 dígitos).")
+        elif cclass[:3] != cst:
+            erros.append("IBS/CBS: os 3 primeiros dígitos do cClassTrib devem ser iguais ao CST (E0959).")
+    return erros
+
+
+def _tomador_nacional(t: Template) -> bool:
+    to = t.tomador
+    return bool(to and to.tipo_doc in ("CNPJ", "CPF") and not to.endereco.exterior and to.endereco.completo())
 
 
 def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
@@ -203,6 +286,15 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
         erros.append("A descrição do serviço é obrigatória.")
     if t.exige_com_ext and (d.valor_moeda is None or d.valor_moeda <= 0):
         erros.append("Informe o valor do serviço na moeda estrangeira.")
+    ibscbs = envia_ibscbs(t, d.competencia, d.versao)
+    if ibscbs:
+        cst, cclass, ind_op = classificacao_ibscbs(t)
+        if not (cst and cclass):
+            erros.append("Escolha a classificação de IBS/CBS (CST/cClassTrib) deste serviço no template: a partir "
+                         "desta competência ela é obrigatória.")
+        if ind_op in IND_OP_ADQUIRENTE and not _tomador_nacional(t):
+            erros.append("Com IBS/CBS tributado no endereço do tomador, informe um tomador com CPF/CNPJ e endereço "
+                         "completo no Brasil (E0239).")
     if erros:
         raise DPSError(erros)
 
@@ -324,11 +416,12 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     else:
         _sub(tot, "indTotTrib", "0")
 
-    if v102 and tr.trib_issqn == "3" and d.competencia >= INICIO_IBSCBS:
+    if ibscbs:
         ibs = _sub(inf, "IBSCBS")
+        _opt(ibs, "cIndOp", ind_op)
         trib_ibs = _sub(_sub(ibs, "valores"), "trib")
-        _sub(trib_ibs, "CST", IBSCBS_EXPORTACAO[0])
-        _sub(trib_ibs, "cClassTrib", IBSCBS_EXPORTACAO[1])
+        _sub(trib_ibs, "CST", cst)
+        _sub(trib_ibs, "cClassTrib", cclass)
 
     validar_xsd(root, d.versao)
     return root, ident

@@ -549,3 +549,152 @@ def test_tomador_com_cnpj_alfanumerico_na_dps_102():
     assert not dps.validar_tomador(t.tomador)
     root, _ = dps.montar(t, emissao(valor_moeda=None))
     assert root.findtext("n:infDPS/n:toma/n:CNPJ", namespaces=NS) == CNPJ_ALFA
+
+
+# --- Fase B: IBS/CBS no template (R-IBS-1 a R-IBS-6) ------------------------------------
+
+from easy_nfse.models import IbsCbs  # noqa: E402
+
+TOMADOR_BR = Tomador(id="t3", tipo_doc="CNPJ", documento=CNPJ, nome="Cliente BR",
+                     endereco=Endereco(cep="30130010", cod_municipio="3106200", logradouro="Av. Afonso Pena",
+                                       numero="1", bairro="Centro"))
+
+
+def interno(**over) -> Template:
+    """Serviço tributável no Brasil, ME/EPP, tomador nacional."""
+    base = dict(tomador=TOMADOR_BR, tributacao=Tributacao(trib_issqn="1", p_tot_trib_sn="6.00"),
+                servico=Servico(c_trib_nac="010101", cod_municipio_prestacao="3106200", descricao="x"))
+    base.update(over)
+    return exportacao(**base)
+
+
+def em(data: dt.date, **over) -> dps.DadosEmissao:
+    """Dados de emissão com dhEmi no mês da competência (para testar competências futuras)."""
+    dh = dt.datetime(data.year, data.month, 28, 12, 0, tzinfo=dps.TZ)
+    return emissao(competencia=data, dh_emi=dh, valor_moeda=None, **over)
+
+
+@pytest.mark.parametrize("trib,tomador,esperado", [
+    ("3", "exterior", "exportacao"),
+    ("1", "brasil", "integral"),
+    ("1", None, "integral"),
+    ("1", "exterior", "manual"),
+    ("2", "brasil", "manual"),
+    ("4", "brasil", "manual"),
+])
+def test_perfil_automatico(trib, tomador, esperado):  # R-IBS-6
+    to = {"exterior": exportacao().tomador, "brasil": TOMADOR_BR, None: None}[tomador]
+    t = exportacao(tomador=to, tributacao=Tributacao(trib_issqn=trib))
+    assert dps.perfil_ibscbs(t) == esperado
+    assert dps.perfil_ibscbs(exportacao(tomador=to, tributacao=Tributacao(trib_issqn=trib),
+                                        ibscbs=IbsCbs(perfil="manual"))) == "manual"  # escolhido vence
+
+
+@pytest.mark.parametrize("op,c_trib,data", [
+    ("3", "010101", dt.date(2027, 1, 1)), ("2", "010101", dt.date(2027, 1, 1)),
+    ("3", "010301", dt.date(2027, 3, 1)), ("3", "010501", dt.date(2027, 3, 1)), ("3", "010901", dt.date(2027, 3, 1)),
+    ("1", "010101", dt.date(2026, 10, 1)), ("1", "010501", dt.date(2027, 3, 1)),
+])
+def test_data_de_obrigacao(op, c_trib, data):  # Ato Conjunto RFB/CGIBS 4 e 7/2026
+    t = interno(prestador=Prestador(id="p1", documento=CNPJ, cod_municipio="3106200", op_simp_nac=op,
+                                    reg_ap_trib_sn="1" if op == "3" else ""),
+                servico=Servico(c_trib_nac=c_trib, cod_municipio_prestacao="3106200"))
+    assert dps.obrigacao_ibscbs(t) == data
+
+
+@pytest.mark.parametrize("modelo,op,data,versao,envia", [
+    ("exportacao", "3", dt.date(2026, 12, 1), "1.02", True),
+    ("exportacao", "3", dt.date(2025, 12, 1), "1.02", False),  # E0850
+    ("exportacao", "3", dt.date(2026, 12, 1), "1.01", False),
+    ("exportacao", "2", dt.date(2026, 12, 1), "1.02", False),  # MEI só a partir da obrigação
+    ("exportacao", "2", dt.date(2027, 1, 1), "1.02", True),
+    ("interno", "3", dt.date(2026, 12, 1), "1.02", False),  # E0855 não aplicada (G1, 14/12/2026)
+    ("interno", "3", dt.date(2027, 1, 1), "1.02", True),
+    ("interno", "1", dt.date(2026, 10, 1), "1.02", True),
+    ("interno", "1", dt.date(2026, 9, 1), "1.02", False),
+])
+def test_quando_envia_ibscbs(modelo, op, data, versao, envia):  # R-IBS-1
+    base = exportacao if modelo == "exportacao" else interno
+    t = base(prestador=Prestador(id="p1", documento=CNPJ, cod_municipio="3106200", op_simp_nac=op,
+                                 reg_ap_trib_sn="1" if op == "3" else ""))
+    assert dps.envia_ibscbs(t, data, versao) is envia
+
+
+def test_integral_vai_com_cindop_sugerido():  # R-IBS-3
+    root, _ = dps.montar(interno(), em(dt.date(2027, 1, 1)))
+    ibs = root.find("n:infDPS/n:IBSCBS", NS)
+    assert _filhos(ibs) == ["cIndOp", "valores"]
+    assert ibs.findtext("n:cIndOp", namespaces=NS) == "100301"
+    assert ibs.findtext("n:valores/n:trib/n:CST", namespaces=NS) == "000"
+    assert ibs.findtext("n:valores/n:trib/n:cClassTrib", namespaces=NS) == "000001"
+    dps.validar_xsd(root, "1.02")
+
+
+def test_cindop_sugerido_para_licenciamento():
+    assert dps.c_ind_op_sugerido("010501") == "100501"
+    assert dps.c_ind_op_sugerido("010101") == "100301"
+
+
+def test_integral_sem_tomador_recusado_localmente():  # E0239
+    with pytest.raises(dps.DPSError) as exc:
+        dps.montar(interno(tomador=None), em(dt.date(2027, 1, 1)))
+    assert any("E0239" in e for e in exc.value.erros)
+
+
+def test_manual_vazio_so_bloqueia_quando_obrigatorio():  # R-IBS-6
+    t = interno(ibscbs=IbsCbs(perfil="manual"))
+    root, _ = dps.montar(t, em(dt.date(2026, 12, 1)))  # ainda não obrigatório: emite sem o grupo
+    assert root.find("n:infDPS/n:IBSCBS", NS) is None
+    with pytest.raises(dps.DPSError) as exc:
+        dps.montar(t, em(dt.date(2027, 1, 1)))
+    assert any("Escolha a classificação de IBS/CBS" in e for e in exc.value.erros)
+
+
+def test_manual_preenchido():  # R-IBS-4
+    t = interno(ibscbs=IbsCbs(perfil="manual", cst="200", c_class_trib="200043", c_ind_op="100301"))
+    root, _ = dps.montar(t, em(dt.date(2027, 1, 1)))
+    trib = root.find("n:infDPS/n:IBSCBS/n:valores/n:trib", NS)
+    assert (trib.findtext("n:CST", namespaces=NS), trib.findtext("n:cClassTrib", namespaces=NS)) == ("200", "200043")
+    dps.validar_xsd(root, "1.02")
+
+
+@pytest.mark.parametrize("ib,trib,trecho", [
+    (IbsCbs(perfil="manual", cst="200", c_class_trib="410004"), "1", "E0959"),
+    (IbsCbs(perfil="manual", cst="20", c_class_trib="200043"), "1", "3 dígitos"),
+    (IbsCbs(perfil="exportacao"), "1", "só para exportação"),
+    (IbsCbs(perfil="integral"), "3", "perfil de exportação"),
+    (IbsCbs(perfil="integral", c_ind_op="1003"), "1", "6 dígitos"),
+])
+def test_regras_da_classificacao(ib, trib, trecho):
+    t = interno(ibscbs=ib, tributacao=Tributacao(trib_issqn=trib, p_tot_trib_sn="6.00", pais_resultado="US"))
+    assert any(trecho in e for e in dps.validar_template(t, "1.02")), dps.validar_template(t, "1.02")
+
+
+def test_resumo_na_revisao():
+    assert "imune" in webapp.resumo_ibscbs(exportacao(), emissao())
+    assert "01/2027" in webapp.resumo_ibscbs(interno(), em(dt.date(2026, 12, 1)))
+    assert "CST 000" in webapp.resumo_ibscbs(interno(), em(dt.date(2027, 1, 1)))
+
+
+def test_importa_a_classificacao():  # TB.4
+    from easy_nfse.importers import nfse_xml
+    root, _ = dps.montar(exportacao(), emissao())
+    assert nfse_xml.parse(nfse_102(root))["ibscbs"].perfil == "exportacao"
+    t = interno(ibscbs=IbsCbs(perfil="manual", cst="200", c_class_trib="200043", c_ind_op="100301"))
+    root, _ = dps.montar(t, em(dt.date(2027, 1, 1)))
+    kw = nfse_xml.parse(nfse_102(root))
+    assert (kw["ibscbs"].perfil, kw["ibscbs"].cst, kw["ibscbs"].c_class_trib) == ("manual", "200", "200043")
+    assert any("IBS/CBS" in a for a in kw["avisos"])
+
+
+def test_salvar_template_com_ibscbs(dados):  # TB.1: a seção ibscbs é gravada pelo formulário
+    from fastapi.testclient import TestClient
+    p = Prestador(id="aaaa0002", documento=CNPJ, cod_municipio="3106200", op_simp_nac="3", reg_ap_trib_sn="1")
+    storage.save_prestador(p)
+    storage.save_template(Template(id="bbbb0002", nome="t", prestador_id=p.id,
+                                   servico=Servico(c_trib_nac="010101", cod_municipio_prestacao="3106200"),
+                                   tributacao=Tributacao(p_tot_trib_sn="6.00")))
+    TestClient(webapp.app).post("/templates/bbbb0002", data={
+        "prestador_id": p.id, "ibscbs.perfil": "manual", "ibscbs.cst": "200", "ibscbs.c_class_trib": "200043"})
+    ib = storage.get_template("bbbb0002").ibscbs
+    assert (ib.perfil, ib.cst, ib.c_class_trib) == ("manual", "200", "200043")

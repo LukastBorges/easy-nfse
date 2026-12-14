@@ -236,7 +236,22 @@ def url_emissao(t: Template) -> str:
     return f"/templates/{t.id}?prestador_id={t.prestador_id}&tomador_id={t.tomador_id or 'sem'}"
 
 
-views.env.globals.update(rotulo_prestador=rotulo_prestador, rotulo_tomador=rotulo_tomador, url_emissao=url_emissao)
+def resumo_ibscbs(t: Template, d: dps.DadosEmissao) -> str:
+    """O que vai no grupo IBS/CBS desta nota, para a revisão."""
+    if not dps.envia_ibscbs(t, d.competencia, d.versao):
+        if d.versao != "1.02" or d.competencia < dps.INICIO_IBSCBS:
+            return "Não vai na nota."
+        return f"Não vai na nota (obrigatório a partir da competência {dps.obrigacao_ibscbs(t):%m/%Y})."
+    cst, cclass, ind_op = dps.classificacao_ibscbs(t)
+    if (cst, cclass) == dps.IBSCBS_EXPORTACAO:
+        return "Exportação de serviço, imune (CST 410 / cClassTrib 410004)."
+    texto = f"CST {cst} / cClassTrib {cclass}" if cst else "Classificação não escolhida"
+    return texto + (f", indicador da operação {ind_op}." if ind_op else ".")
+
+
+views.env.globals.update(rotulo_prestador=rotulo_prestador, rotulo_tomador=rotulo_tomador, url_emissao=url_emissao,
+                         resumo_ibscbs=resumo_ibscbs, PERFIS_IBSCBS=dps.PERFIS_IBSCBS,
+                         perfil_ibscbs=dps.perfil_ibscbs, obrigacao_ibscbs=dps.obrigacao_ibscbs)
 
 
 def render(request: Request, nome: str, status_code: int = 200, **ctx: Any) -> HTMLResponse:
@@ -445,7 +460,7 @@ async def salvar(request: Request, template_id: str):
         tomador_id = ""
     base.update(nome=dados.get("nome") or atual.nome, ultimo_valor=atual.ultimo_valor,
                 prestador_id=prestador_id, tomador_id=tomador_id)
-    for secao in ("servico", "tributacao", "com_ext"):
+    for secao in ("servico", "tributacao", "com_ext", "ibscbs"):
         base[secao].update(dados.get(secao, {}))
     if dados.get("servico", {}).get("local_tipo") == "brasil":
         base["servico"]["pais_prestacao"] = ""
