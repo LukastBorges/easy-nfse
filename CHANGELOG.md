@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.8.1](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.8.0...easy-nfse-v1.8.1) (2026-12-14)
+
+
+### Correções
+
+* **storage:** listar as notas pela data de emissão ([6a7aa47](https://github.com/LukastBorges/easy-nfse/commit/6a7aa47a95ad8da45221a42a6e1a4bdd6b3bbf9e))
+* **storage:** listar as notas pela data de emissão ([1707e02](https://github.com/LukastBorges/easy-nfse/commit/1707e028ca0613c3ddbfbfdb14ee2a0107990b9e))
+
 ## [1.8.0](https://github.com/LukastBorges/easy-nfse/compare/easy-nfse-v1.7.0...easy-nfse-v1.8.0) (2026-12-14)
 
 
