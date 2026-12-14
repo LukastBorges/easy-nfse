@@ -43,7 +43,8 @@ def dados(tmp_path, monkeypatch):
     for nome, rel in [("DATA_DIR", "."), ("TEMPLATES_DIR", "templates"), ("EMISSOES_DIR", "emissoes"),
                       ("PRESTADORES_DIR", "prestadores"), ("TOMADORES_DIR", "tomadores"), ("BACKUP_DIR", "backup"),
                       ("CERTS_DIR", "certificados"), ("CONFIG_FILE", "config.json"),
-                      ("CERT_FILE", "certificado.pfx"), ("EMISSOES_LOG", "emissoes.jsonl")]:
+                      ("CERT_FILE", "certificado.pfx"), ("EMISSOES_LOG", "emissoes.jsonl"),
+                      ("EVENTOS_INDEX", "eventos.json")]:
         monkeypatch.setattr(storage, nome, (tmp_path / rel).resolve())
     monkeypatch.delenv("EASY_NFSE_CERT_SENHA", raising=False)
     return tmp_path

@@ -37,7 +37,9 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
 | `models.py` | Pydantic: `Prestador` (com `certificado_id`) e `Tomador` (cadastros), `Template` (`prestador_id`, `tomador_id`, serviço, tributação, `com_ext`), `Config` (com a lista `certificados`), `CertificadoSalvo`, `Emissao` |
 | `dps.py` | `validar_prestador`, `validar_tomador`, `validar_template`, `montar` (DPS 1.02; 1.01 só no modo de emergência) e validação XSD por versão. **Regras de negócio da Sefin ficam aqui** |
 | `certificado.py` | Leitura do .pfx, CNPJ/CPF pelas OIDs ICP-Brasil, **XMLDSig feito à mão**, contexto mTLS |
-| `sefin.py` | Cliente da API (`POST /nfse`, `GET /nfse/{chave}`, `GET/HEAD /dps/{id}`), parse de erros |
+| `sefin.py` | Cliente da API (`POST /nfse`, `GET /nfse/{chave}`, `GET /dps/{id}`, `POST /nfse/{chave}/eventos`, `GET /nfse/{chave}/eventos/{tipo}/{seq}`), parse de erros, `decodificar_xml_b64` |
+| `eventos.py` | Pedido de registro de evento (cancelamento 101101, análise fiscal 101103), leitura de eventos, situação da nota e o que ela admite (cancelar, analisar, substituir), textos das rejeições |
+| `adn.py` | Cliente do ADN Contribuintes: distribuição por NSU (`/DFe/{NSU}`), eventos de uma nota (`/NFSe/{chave}/Eventos`), `PrimeiroNSU` |
 | `danfse.py` | Gera o PDF **DANFSe v2.0** (NT 008/2026) a partir do XML da NFS-e (reportlab) |
 | `importers/` | `nfse_xml.py` (fiel), `danfse_pdf.py` (heurístico: grade v1/v2 + lista da Consulta Pública), `__init__.py` (campos → Template, ligando aos cadastros) |
 | `dominios.py` | Países ISO2 (`paises.json`, do Anexo A oficial), moedas BACEN, enums lidos do XSD |
@@ -155,6 +157,25 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   cards acende só a borda, tudo desligado com `prefers-reduced-motion`.
 - Os conceitos são HTML/CSS puros para referência de valores; na implementação os valores viram tokens e `@utility`
   do Tailwind em `base.html`.
+
+### Eventos da NFS-e (`docs/eventos/plano.md`, #28)
+- **A NFS-e é imutável**: o `cStat` não muda com cancelamento ou substituição. A situação **sempre** sai dos eventos,
+  guardados em `data/eventos.json` (índice por chave) e `<pasta da nota>/eventos/<Id>.xml`. Nunca grave "situação"
+  como campo editável.
+- **A Sefin não lista eventos**: só existe `GET /nfse/{chave}/eventos/{tipo}/{seq}`. Para listar os de uma nota, use o
+  ADN (`/NFSe/{chave}/Eventos`); a Sefin é o plano B, consultando tipo a tipo.
+- Evento de uma nota usa **o ambiente e a versão da nota**, nunca os da configuração (na Produção restrita o pedido é
+  sempre 1.02). O certificado é o do documento da chave (`util.documento_da_chave`); raiz de CNPJ só como reserva.
+- O pedido (`eventos.montar_pedido`) é validado no XSD antes de assinar e assinado com `Certificado.assinar` (Signature
+  irmã de `infPedReg`). Qualquer mudança precisa passar no teste com `xmlsec` de `tests/test_eventos.py`.
+- `emissoes.jsonl` continua só de acréscimo: campos novos de `Emissao` sempre com default.
+- **Config gravado por thread**: o NSU do ADN é gravado em segundo plano. Toda gravação de config passa por
+  `storage.atualizar_config(fn)` (carrega, aplica e grava sob `storage._trava`); nunca `load_config` → operação demorada →
+  `save_config`, que apagaria o que a outra thread gravou.
+- Rotas criam clientes por `app.criar_sefin` / `app.criar_adn`; nos testes, troque essas funções ou use
+  `transport=httpx.MockTransport` (`tests/fakes.py` tem XML e respostas sintéticas). Nenhum teste usa rede.
+- Cancelamento, análise fiscal e substituição só valem para notas de Produção restrita até o roteiro do dono passar
+  (`eventos.LIBERADO_EM_PRODUCAO`).
 
 ## Armadilhas técnicas já resolvidas (não "conserte" de volta)
 

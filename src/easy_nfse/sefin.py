@@ -45,6 +45,12 @@ class SefinError(Exception):
 
 
 @dataclass
+class ResultadoEvento:
+    evento_xml: bytes | None  # None: a Sefin aceitou, mas a resposta não trouxe o XML (vira evento provisório)
+    resposta: dict = field(default_factory=dict)
+
+
+@dataclass
 class ResultadoEmissao:
     chave_acesso: str
     id_dps: str
@@ -57,8 +63,20 @@ def gzip_b64(data: bytes) -> str:
     return base64.b64encode(gzip.compress(data)).decode()
 
 
-def ungzip_b64(data: str) -> bytes:
-    return gzip.decompress(base64.b64decode(data))
+def decodificar_xml_b64(valor: str | bytes) -> bytes:
+    """XML vindo da API em gzip + base64, com **uma ou duas** camadas de base64.
+
+    A Sefin devolve `eventoXmlGZipB64` com uma camada, mas a lista `eventos[].arquivoXml` (leiaute 1.01) vem com duas
+    (docs/eventos/plano.md, R-API-3). Também aceita XML sem gzip.
+    """
+    dados = base64.b64decode(valor)
+    for _ in range(2):
+        if dados[:2] == b"\x1f\x8b":
+            return gzip.decompress(dados)
+        if dados.lstrip(b"\xef\xbb\xbf \t\r\n")[:1] == b"<":
+            return dados
+        dados = base64.b64decode(dados)
+    raise ValueError("o conteúdo recebido não é XML nem gzip")
 
 
 def _get(d: dict, *keys: str):
@@ -71,7 +89,9 @@ def _get(d: dict, *keys: str):
 
 
 def _mensagens(payload: dict, chave: str = "erros") -> list[str]:
-    itens = _get(payload, chave, chave[:-1]) or []
+    # "erros" e "erro" (lista ou objeto) conforme a rota; usa o primeiro que vier preenchido ("erros": [] junto com
+    # "erro": [...] acontece)
+    itens = next((v for k in (chave, chave[:-1]) if (v := _get(payload, k))), None) or []
     if isinstance(itens, dict):
         itens = [itens]
     msgs = []
@@ -131,7 +151,7 @@ class SefinClient:
         return ResultadoEmissao(
             chave_acesso=_get(data, "chaveAcesso"),
             id_dps=_get(data, "idDps") or "",
-            nfse_xml=ungzip_b64(xml_b64) if xml_b64 else None,
+            nfse_xml=decodificar_xml_b64(xml_b64) if xml_b64 else None,
             alertas=_mensagens(data, "alertas"),
             resposta={k: v for k, v in data.items() if k.lower() != "nfsexmlgzipb64"},
         )
@@ -142,7 +162,7 @@ class SefinClient:
         xml_b64 = _get(data, "nfseXmlGZipB64")
         if resp.status_code >= 400 or not xml_b64:
             raise SefinError(_mensagens(data) or [f"HTTP {resp.status_code}"], resp.status_code, data)
-        return ungzip_b64(xml_b64)
+        return decodificar_xml_b64(xml_b64)
 
     def _get_dps(self, id_dps: str) -> tuple[httpx.Response, dict]:
         """GET /dps/{id}: a Sefin nova aceita só os 42 caracteres, sem o prefixo "DPS" (400/E2400 com ele);
@@ -175,3 +195,39 @@ class SefinClient:
             data = self._json(resp)
             return any(m.startswith("E2400") for m in _mensagens(data)), 400
         return False, resp.status_code
+
+    # --- eventos (docs/eventos/plano.md, R-API-1/2/3) -------------------------------------
+
+    def registrar_evento(self, chave: str, pedido_assinado: bytes) -> ResultadoEvento:
+        """POST /nfse/{chave}/eventos com o pedRegEvento assinado (gzip + base64). Sucesso: 201 (ou 200)."""
+        resp = self._client.post(f"{self.base}/nfse/{chave}/eventos",
+                                 json={"pedidoRegistroEventoXmlGZipB64": gzip_b64(pedido_assinado)})
+        data = self._json(resp)
+        if resp.status_code >= 400:
+            msgs = _mensagens(data) or [f"HTTP {resp.status_code}: {data.get('texto') or data}"]
+            raise SefinError(msgs, resp.status_code, data)
+        xml_b64 = _get(data, "eventoXmlGZipB64")
+        return ResultadoEvento(
+            evento_xml=decodificar_xml_b64(xml_b64) if xml_b64 else None,
+            resposta={k: v for k, v in data.items() if k.lower() != "eventoxmlgzipb64"},
+        )
+
+    def consultar_evento(self, chave: str, tipo: str, seq: int = 1) -> bytes | None:
+        """GET /nfse/{chave}/eventos/{tipo}/{seq}: XML do evento, ou None se não existir (404).
+
+        A Sefin não lista eventos (as rotas sem tipo ou sem sequência não existem): para listar, use o ADN.
+        """
+        resp = self._client.get(f"{self.base}/nfse/{chave}/eventos/{tipo}/{seq}")
+        if resp.status_code == 404:
+            return None
+        data = self._json(resp)
+        if resp.status_code >= 400:
+            raise SefinError(_mensagens(data) or [f"HTTP {resp.status_code}"], resp.status_code, data)
+        xml_b64 = _get(data, "eventoXmlGZipB64")
+        if not xml_b64:  # leiaute 1.01: lista "eventos" com "arquivoXml" (duas camadas de base64)
+            lista = _get(data, "eventos") or []
+            if isinstance(lista, list) and lista and isinstance(lista[0], dict):
+                xml_b64 = _get(lista[0], "arquivoXml")
+        if not xml_b64:
+            raise SefinError(["A Sefin respondeu sem o XML do evento."], resp.status_code, data)
+        return decodificar_xml_b64(xml_b64)

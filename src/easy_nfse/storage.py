@@ -11,7 +11,11 @@ import os
 import re
 import secrets
 import sys
+import threading
+from collections.abc import Callable
+from datetime import datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo
 
 from pydantic import BaseModel
 
@@ -48,6 +52,10 @@ CONFIG_FILE = DATA_DIR / "config.json"
 CERTS_DIR = DATA_DIR / "certificados"
 CERT_FILE = DATA_DIR / "certificado.pfx"  # legado: certificado único das versões até 0.2
 EMISSOES_LOG = DATA_DIR / "emissoes.jsonl"
+EVENTOS_INDEX = DATA_DIR / "eventos.json"  # eventos por chave de acesso (a situação da nota sai deles)
+
+# Gravações que podem correr em paralelo (rota × thread da sincronização pelo ADN): config, emissões e eventos.
+_trava = threading.RLock()
 
 
 def ensure_dirs() -> None:
@@ -77,8 +85,19 @@ def load_config() -> Config:
 
 
 def save_config(cfg: Config) -> None:
-    ensure_dirs()
-    _write_private(CONFIG_FILE, cfg.model_dump_json(indent=2).encode())
+    with _trava:
+        ensure_dirs()
+        _write_private(CONFIG_FILE, cfg.model_dump_json(indent=2).encode())
+
+
+def atualizar_config(fn: Callable[[Config], None]) -> Config:
+    """Carrega, aplica `fn` e grava, sob a trava. Use no lugar de load_config ... save_config com um cfg antigo:
+    gravar um cfg carregado antes de uma operação demorada apagaria o que outra thread gravou nesse meio tempo."""
+    with _trava:
+        cfg = load_config()
+        fn(cfg)
+        save_config(cfg)
+        return cfg
 
 
 # --- certificados -----------------------------------------------------------------
@@ -354,18 +373,24 @@ def migrar_cadastros() -> None:
 
 # --- emissões ---------------------------------------------------------------------
 
-def save_emissao(e: Emissao, dps_xml: bytes, nfse_xml: bytes | None, resposta: dict) -> Emissao:
-    ensure_dirs()
-    pasta = EMISSOES_DIR / f"{e.emitida_em:%Y-%m-%d}_{e.chave_acesso or e.id_dps}"
-    pasta.mkdir(parents=True, exist_ok=True)
-    (pasta / "dps.xml").write_bytes(dps_xml)
-    if nfse_xml:
-        (pasta / "nfse.xml").write_bytes(nfse_xml)
-    (pasta / "resposta.json").write_text(json.dumps(resposta, indent=2, ensure_ascii=False), encoding="utf-8")
-    e.pasta = str(pasta.relative_to(DATA_DIR))
-    with EMISSOES_LOG.open("a", encoding="utf-8") as f:
-        f.write(e.model_dump_json() + "\n")
-    return e
+def save_emissao(e: Emissao, dps_xml: bytes | None, nfse_xml: bytes | None, resposta: dict) -> Emissao:
+    """Grava os arquivos da nota numa pasta própria e acrescenta a linha em emissoes.jsonl.
+
+    `dps_xml` vazio: nota que veio do ADN (a DPS está dentro do nfse.xml).
+    """
+    with _trava:
+        ensure_dirs()
+        pasta = EMISSOES_DIR / f"{e.emitida_em:%Y-%m-%d}_{e.chave_acesso or e.id_dps}"
+        pasta.mkdir(parents=True, exist_ok=True)
+        if dps_xml:
+            _write_private(pasta / "dps.xml", dps_xml)
+        if nfse_xml:
+            _write_private(pasta / "nfse.xml", nfse_xml)
+        _write_private(pasta / "resposta.json", json.dumps(resposta, indent=2, ensure_ascii=False).encode())
+        e.pasta = str(pasta.relative_to(DATA_DIR))
+        with EMISSOES_LOG.open("a", encoding="utf-8") as f:
+            f.write(e.model_dump_json() + "\n")
+        return e
 
 
 def list_emissoes() -> list[Emissao]:
@@ -377,3 +402,94 @@ def list_emissoes() -> list[Emissao]:
 
 def find_emissao(chave: str) -> Emissao | None:
     return next((e for e in list_emissoes() if e.chave_acesso == chave), None)
+
+
+def invalidar_danfse(e: Emissao) -> None:
+    """Apaga o danfse.pdf guardado: a situação mudou (marca d'água) e ele será gerado de novo."""
+    if e.pasta:
+        (DATA_DIR / e.pasta / "danfse.pdf").unlink(missing_ok=True)
+
+
+# --- eventos (docs/eventos/plano.md, D1) -----------------------------------------------
+# Índice em eventos.json: {chave: {"atualizado_em": iso, "eventos": [EventoLido.to_dict(), ...]}}. O XML de cada
+# evento fica em <pasta da nota>/eventos/<Id>.xml. A situação é sempre derivada desses eventos.
+
+_TZ = ZoneInfo("America/Sao_Paulo")
+
+
+def _ler_indice() -> dict:
+    if not EVENTOS_INDEX.exists():
+        return {}
+    return json.loads(EVENTOS_INDEX.read_text(encoding="utf-8"))
+
+
+def _gravar_indice(indice: dict) -> None:
+    ensure_dirs()
+    _write_private(EVENTOS_INDEX, json.dumps(indice, ensure_ascii=False, indent=1).encode())
+
+
+def indice_eventos() -> dict:
+    """O índice inteiro, numa leitura (para listar o Histórico sem abrir um arquivo por nota)."""
+    with _trava:
+        return _ler_indice()
+
+
+def eventos_de(chave: str) -> list:
+    from .eventos import EventoLido
+    return [EventoLido.from_dict(d) for d in indice_eventos().get(chave, {}).get("eventos", [])]
+
+
+def _pasta_eventos(chave: str) -> Path:
+    e = find_emissao(chave)
+    pasta = (DATA_DIR / e.pasta) if e and e.pasta else EMISSOES_DIR / f"_eventos_{chave}"
+    return pasta / "eventos"
+
+
+def _incluir(indice: dict, chave: str, ev) -> None:
+    item = indice.setdefault(chave, {"atualizado_em": "", "eventos": []})
+    lista = [d for d in item["eventos"] if d["id"] != ev.id]
+    if not ev.provisorio:  # o evento real substitui o provisório do mesmo tipo (R-SIT-5)
+        lista = [d for d in lista if not (d.get("provisorio") and d["tipo"] == ev.tipo)]
+    elif any(d["tipo"] == ev.tipo and not d.get("provisorio") for d in lista):
+        return  # já há o evento real: o provisório não entra
+    lista.append(ev.to_dict())
+    item["eventos"] = sorted(lista, key=lambda d: (d.get("dh_proc") or "", d["id"]))
+
+
+def salvar_evento(chave: str, xml: bytes):
+    """Grava o XML de um evento da nota e o inclui no índice (sem duplicar pelo Id). Devolve o EventoLido."""
+    from .eventos import ler_evento
+    ev = ler_evento(xml)
+    if ev.chave and ev.chave != chave:
+        raise ValueError(f"o evento {ev.id} é da nota {ev.chave}, não de {chave}")
+    with _trava:
+        pasta = _pasta_eventos(chave)
+        pasta.mkdir(parents=True, exist_ok=True)
+        arquivo = pasta / f"{re.sub(r'[^0-9A-Za-z]', '', ev.id) or 'evento'}.xml"
+        _write_private(arquivo, xml)
+        ev.arquivo = arquivo.relative_to(DATA_DIR).as_posix()  # "/" em qualquer sistema: o índice é portável
+        indice = _ler_indice()
+        _incluir(indice, chave, ev)
+        _gravar_indice(indice)
+    return ev
+
+
+def registrar_provisorio(chave: str, tipo: str, **campos):
+    """Evento que o app sabe que existe (ex.: substituição aceita) antes de ler o XML real (R-SIT-5)."""
+    from .eventos import EventoLido
+    ev = EventoLido(id=f"PROVISORIO-{tipo}", tipo=tipo, chave=chave, provisorio=True,
+                    dh_proc=datetime.now(_TZ).isoformat(timespec="seconds"), **campos)
+    with _trava:
+        indice = _ler_indice()
+        _incluir(indice, chave, ev)
+        _gravar_indice(indice)
+    return ev
+
+
+def marcar_atualizado(chave: str) -> None:
+    """Registra quando os eventos da nota foram consultados pela última vez."""
+    with _trava:
+        indice = _ler_indice()
+        indice.setdefault(chave, {"atualizado_em": "", "eventos": []})["atualizado_em"] = (
+            datetime.now(_TZ).isoformat(timespec="seconds"))
+        _gravar_indice(indice)

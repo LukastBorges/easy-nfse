@@ -22,7 +22,7 @@ from fastapi.templating import Jinja2Templates
 from markupsafe import Markup
 from pydantic import ValidationError
 
-from . import atualizacao, danfse, dominios, dps, estatisticas, ibge, importers, ptax, sefin, storage
+from . import adn, atualizacao, danfse, dominios, dps, estatisticas, ibge, importers, ptax, sefin, storage
 from .certificado import Certificado, CertificadoError
 from .models import CertificadoSalvo, Config, Emissao, Prestador, Template, Tomador
 from .sefin import CONSULTA_PUBLICA, SefinClient, SefinError
@@ -135,9 +135,24 @@ def info_certificados(cfg: Config) -> list[dict]:
         dias = (s.validade - datetime.now(timezone.utc)).days
         infos.append({**base, "ok": True, "titular": s.titular, "documento": s.documento, "validade": s.validade,
                       "vencido": dias < 0, "dias": dias, "vence_em_breve": 0 <= dias <= DIAS_AVISO_VALIDADE})
-    if mudou:
-        storage.save_config(cfg)
+    if mudou:  # grava só os dados lidos dos certificados, sobre o config atual (outra thread pode ter gravado)
+        lidos = {s.id: s for s in cfg.certificados if s.validade}
+
+        def completar(atual: Config) -> None:
+            for s in atual.certificados:
+                if s.id in lidos and not s.validade:
+                    s.titular, s.documento, s.validade, s.impressao = (
+                        lidos[s.id].titular, lidos[s.id].documento, lidos[s.id].validade, lidos[s.id].impressao)
+
+        storage.atualizar_config(completar)
     return infos
+
+
+def _avancar_numeracao(chave_num: str, n_dps: int) -> None:
+    """O nDPS só avança quando a Sefin aceita (ou a DPS já existe): grava sobre o config atual."""
+    def avancar(c: Config) -> None:
+        c.numeracao[chave_num] = max(c.numeracao.get(chave_num, 0), n_dps)
+    storage.atualizar_config(avancar)
 
 
 def abrir_certificado(cfg: Config, cert_id: str) -> Certificado:
@@ -174,6 +189,16 @@ def problema_certificado(certs: list[dict], p: Prestador, cert: dict | None) -> 
         return (f"O certificado é de {fmt_doc(cert['documento'])}, mas o prestador é "
                 f"{fmt_doc(p.documento)}. A Sefin exige o certificado do emitente (E0718).")
     return ""
+
+
+def criar_sefin(cert, ambiente: str, *, versao: str, verificar_tls: bool = True, timeout: float = 60) -> SefinClient:
+    """Cliente da Sefin usado pelas rotas (os testes trocam esta função por uma que devolve um cliente falso)."""
+    return SefinClient(cert, ambiente, versao=versao, verificar_tls=verificar_tls, timeout=timeout)
+
+
+def criar_adn(cert, ambiente: str, *, verificar_tls: bool = True, timeout: float = 60) -> adn.AdnClient:
+    """Cliente do ADN (distribuição) usado pelas rotas; os testes trocam por um falso."""
+    return adn.AdnClient(cert, ambiente, verificar_tls=verificar_tls, timeout=timeout)
 
 
 LEIAUTE_EMERGENCIA = "EASY_NFSE_LEIAUTE_PRODUCAO"  # "1.01" = modo de emergência (sai no 1º PR depois de 01/01/2027)
@@ -258,7 +283,7 @@ def baixar_xml(cfg: Config):
         for c in sorted(certs, key=lambda c: not (c["documento"] and c["documento"] in chave)):
             for amb, versao in BASES_CONSULTA:
                 try:
-                    with SefinClient(abrir_certificado(cfg, c["id"]), amb, versao=versao,
+                    with criar_sefin(abrir_certificado(cfg, c["id"]), amb, versao=versao,
                                      verificar_tls=cfg.verificar_tls, timeout=30) as cli:
                         return cli.consultar_nfse(chave)
                 except (SefinError, CertificadoError, httpx.HTTPError) as exc:
@@ -785,7 +810,7 @@ def _dps_em_outra_versao(cfg: Config, cert, ident: str, versao: str) -> str | No
     if sefin.base_sefin(cfg.ambiente, ultima.versao_leiaute) == sefin.base_sefin(cfg.ambiente, versao):
         return None  # mesma base: o E0014 da própria emissão cobre
     try:
-        with SefinClient(cert, cfg.ambiente, versao=ultima.versao_leiaute, verificar_tls=cfg.verificar_tls,
+        with criar_sefin(cert, cfg.ambiente, versao=ultima.versao_leiaute, verificar_tls=cfg.verificar_tls,
                          timeout=30) as cli:
             return cli.consultar_dps(ident)
     except (SefinError, httpx.HTTPError):
@@ -822,11 +847,10 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
 
     chave_num = Config.chave_numeracao(cfg.ambiente, doc_norm(t.prestador.documento), cfg.serie)
     try:
-        with _emissao_em_andamento(), SefinClient(cert, cfg.ambiente, versao=d.versao,
+        with _emissao_em_andamento(), criar_sefin(cert, cfg.ambiente, versao=d.versao,
                                                   verificar_tls=cfg.verificar_tls) as cli:
             if existente := _dps_em_outra_versao(cfg, cert, ident, d.versao):  # L7(b)
-                cfg.numeracao[chave_num] = max(cfg.numeracao.get(chave_num, 0), n_dps)
-                storage.save_config(cfg)
+                _avancar_numeracao(chave_num, n_dps)
                 return render(request, "partials/duplicada.html", t=t, n_dps=n_dps, chave=existente, mensagens=[
                     "Esta DPS já gerou uma nota no leiaute anterior. A numeração avançou; revise e emita de novo "
                     "se ainda precisar de uma nota nova."])
@@ -834,8 +858,7 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
                 res = cli.emitir(xml)
             except SefinError as exc:
                 if "E0014" in exc.codigos:  # DPS já usada: talvez uma emissão anterior sem resposta
-                    cfg.numeracao[chave_num] = max(cfg.numeracao.get(chave_num, 0), n_dps)
-                    storage.save_config(cfg)
+                    _avancar_numeracao(chave_num, n_dps)
                     existente = None
                     try:
                         existente = cli.consultar_dps(ident)
@@ -858,8 +881,7 @@ def emitir(request: Request, template_id: str, competencia: str = Form(""), valo
         return render(request, "partials/erro.html", t=t, titulo="Falha de conexão com a Sefin",
                       mensagens=[f"{type(exc).__name__}: {exc}.{dica}"])
 
-    cfg.numeracao[chave_num] = max(cfg.numeracao.get(chave_num, 0), n_dps)
-    storage.save_config(cfg)
+    _avancar_numeracao(chave_num, n_dps)
     numero_nfse = ""
     if res.nfse_xml:
         from lxml import etree
@@ -1033,8 +1055,10 @@ def salvar_configuracoes(request: Request, ambiente: str = Form(...), serie: str
         return _pagina_config(request, cfg, erro="A série deve estar entre 1 e 49999 (faixa de aplicativo próprio).")
     if ambiente not in ("1", "2"):
         return _pagina_config(request, cfg, erro="Ambiente inválido.")
-    cfg.ambiente, cfg.serie, cfg.verificar_tls = ambiente, str(int(serie_d)), verificar_tls == "1"
-    storage.save_config(cfg)
+    def gravar(c: Config) -> None:
+        c.ambiente, c.serie, c.verificar_tls = ambiente, str(int(serie_d)), verificar_tls == "1"
+
+    cfg = storage.atualizar_config(gravar)
     return _pagina_config(request, cfg, ok="Configurações salvas.")
 
 
@@ -1047,15 +1071,18 @@ async def adicionar_certificado(request: Request, arquivo: UploadFile, senha: st
     except CertificadoError as exc:
         return _pagina_config(request, cfg, erro=str(exc))
     # o mesmo certificado enviado de novo (ex.: senha trocada) substitui o anterior em vez de duplicar
-    info_certificados(cfg)  # garante a impressão digital dos certificados antigos
-    salvo = next((s for s in cfg.certificados if s.impressao == c.impressao), None)
-    if not salvo:
-        salvo = CertificadoSalvo(id=storage.new_id())
-        cfg.certificados.append(salvo)
-    salvo.arquivo, salvo.senha = arquivo.filename or "certificado.pfx", senha
-    _guardar_dados(salvo, c)
-    storage.save_certificate(salvo.id, data)
-    storage.save_config(cfg)
+    info_certificados(cfg)  # garante a impressão digital dos certificados antigos (e grava)
+
+    def gravar(atual: Config) -> None:
+        salvo = next((s for s in atual.certificados if s.impressao == c.impressao), None)
+        if not salvo:
+            salvo = CertificadoSalvo(id=storage.new_id())
+            atual.certificados.append(salvo)
+        salvo.arquivo, salvo.senha = arquivo.filename or "certificado.pfx", senha
+        _guardar_dados(salvo, c)
+        storage.save_certificate(salvo.id, data)
+
+    cfg = storage.atualizar_config(gravar)
     aviso = " Atenção: este certificado está vencido." if c.vencido else ""
     return _pagina_config(request, cfg, ok=f"Certificado de {c.titular} salvo.{aviso}")
 
@@ -1066,9 +1093,10 @@ def excluir_certificado(request: Request, cert_id: str):
         storage.delete_certificate(cert_id)
     except KeyError:
         raise HTTPException(404)
-    cfg = storage.load_config()
-    cfg.certificados = [c for c in cfg.certificados if c.id != cert_id]
-    storage.save_config(cfg)
+    def remover(atual: Config) -> None:
+        atual.certificados = [c for c in atual.certificados if c.id != cert_id]
+
+    cfg = storage.atualizar_config(remover)
     for p in storage.list_prestadores():  # prestadores que o escolheram voltam ao automático
         if p.certificado_id == cert_id:
             p.certificado_id = ""
@@ -1081,8 +1109,7 @@ def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = For
     cfg = storage.load_config()
     if not re.fullmatch(r"[12]\|[0-9A-Z]{11,14}\|\d{1,5}", chave) or ultimo < 0:
         return _pagina_config(request, cfg, erro="Numeração inválida.")
-    cfg.numeracao[chave] = ultimo
-    storage.save_config(cfg)
+    cfg = storage.atualizar_config(lambda c: c.numeracao.__setitem__(chave, ultimo))
     return _pagina_config(request, cfg, ok=f"Numeração atualizada: a próxima DPS será a nº {ultimo + 1}.")
 
 
@@ -1090,7 +1117,7 @@ def salvar_numeracao(request: Request, chave: str = Form(...), ultimo: int = For
 def testar_conexao(request: Request, cert_id: str):
     cfg = storage.load_config()
     try:
-        with SefinClient(abrir_certificado(cfg, cert_id), cfg.ambiente, versao=versao_emissao(cfg),
+        with criar_sefin(abrir_certificado(cfg, cert_id), cfg.ambiente, versao=versao_emissao(cfg),
                          verificar_tls=cfg.verificar_tls, timeout=20) as cli:
             ok, status = cli.testar()
     except (CertificadoError, httpx.HTTPError) as exc:
@@ -1127,9 +1154,7 @@ def estado_atualizacao(request: Request):
 @app.post("/atualizacao/automatica", response_class=HTMLResponse)
 def atualizacao_automatica(ativa: str = Form("")):
     """Liga/desliga a checagem automática (caixa no diálogo Sobre; salva ao marcar/desmarcar)."""
-    cfg = storage.load_config()
-    cfg.verificar_atualizacoes = ativa == "1"
-    storage.save_config(cfg)
+    cfg = storage.atualizar_config(lambda c: setattr(c, "verificar_atualizacoes", ativa == "1"))
     if cfg.verificar_atualizacoes:  # ligou: já verifica, sem esperar o próximo ciclo
         threading.Thread(target=atualizacao.verificar_e_baixar, daemon=True).start()
     texto = "Ligada. Preferência salva." if cfg.verificar_atualizacoes else "Desligada. Preferência salva."

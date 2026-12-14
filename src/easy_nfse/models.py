@@ -187,6 +187,9 @@ class Config(BaseModel):
     certificado_senha: str = ""  # legado: senha do certificado único (migrada para `certificados`)
     verificar_tls: bool = True
     verificar_atualizacoes: bool = True  # consulta as releases do GitHub e baixa a versão nova (ver atualizacao.py)
+    # sincronização pelo ADN (distribuição por NSU), por "<ambiente>|<documento>"
+    adn_nsu: dict[str, int] = Field(default_factory=dict)
+    adn_sincronizado_em: dict[str, str] = Field(default_factory=dict)
 
     @staticmethod
     def chave_numeracao(ambiente: str, documento: str, serie: str) -> str:
@@ -200,8 +203,8 @@ class Emissao(BaseModel):
     serie: str
     n_dps: int
     ambiente: Ambiente
-    template_id: str
-    template_nome: str
+    template_id: str = ""  # vazio em nota que veio do ADN (emitida fora do app)
+    template_nome: str = ""
     prestador_id: str = ""
     tomador_id: str = ""
     tomador: str = ""
@@ -211,4 +214,6 @@ class Emissao(BaseModel):
     competencia: str
     emitida_em: datetime = Field(default_factory=datetime.now)
     versao_leiaute: str = "1.01"  # leiaute em que a nota foi emitida (linhas antigas: 1.01); define a base dos eventos
+    origem: Literal["app", "adn"] = "app"  # adn = trazida pela sincronização (emitida fora do app)
+    chave_substituida: str = ""  # a nota que esta substituiu (grupo subst da DPS)
     pasta: str = ""

@@ -45,6 +45,11 @@ class DadosEmissao:
     dh_emi: datetime | None = None
 
 
+def ver_aplic() -> str:
+    """Versão do aplicativo na DPS e no pedido de evento: TSVerAplic aceita no máximo 20 caracteres."""
+    return f"easy-nfse-{__version__}"[:20]
+
+
 def id_dps(t: Template, serie: str, n_dps: int) -> str:
     p = t.prestador
     tipo = "2" if p.tipo_doc == "CNPJ" else "1"
@@ -209,7 +214,7 @@ def montar(t: Template, d: DadosEmissao) -> tuple[etree._Element, str]:
     inf.set("Id", ident)
     _sub(inf, "tpAmb", d.ambiente)
     _sub(inf, "dhEmi", dh_emi.isoformat(timespec="seconds"))
-    _sub(inf, "verAplic", f"easy-nfse-{__version__}")
+    _sub(inf, "verAplic", ver_aplic())
     _sub(inf, "serie", str(int(d.serie)))
     _sub(inf, "nDPS", str(d.n_dps))
     _sub(inf, "dCompet", d.competencia.isoformat())
