@@ -313,3 +313,27 @@ def test_ibge_resolve_nome_e_codigo():
 
     assert ibge.nome("4314902") == "Porto Alegre/RS"
     assert ibge.codigo("porto alegre", "rs") == "4314902"
+
+
+def test_emissoes_pela_data_de_emissao(dados):
+    """Histórico e home: da mais recente para a mais antiga pela data de emissão, mesmo quando a sincronização com o
+    ADN grava depois uma nota emitida antes. Com a chave repetida, find_emissao fica com a linha gravada por último
+    (R-CHV-3)."""
+    import datetime as dt
+
+    from easy_nfse import storage
+    from easy_nfse.models import Emissao
+
+    def nota(chave, dia, valor="1"):
+        return Emissao(chave_acesso=chave, id_dps="DPS" + "1" * 42, serie="1", n_dps=1, ambiente="2", valor=valor,
+                       competencia="2026-12-01", emitida_em=dt.datetime(2026, 12, dia, 10))
+
+    storage.save_emissao(nota("A" * 50, 10), b"<DPS/>", None, {})
+    storage.save_emissao(nota("B" * 50, 14), b"<DPS/>", None, {})
+    storage.save_emissao(nota("C" * 50, 2), b"<DPS/>", None, {})  # veio depois pelo ADN, emitida antes
+    storage.save_emissao(Emissao(**{**nota("D" * 50, 12).model_dump(),
+                                    "emitida_em": dt.datetime(2026, 12, 12, 13, tzinfo=dt.timezone.utc)}),
+                         b"<DPS/>", None, {})
+    assert [e.chave_acesso[0] for e in storage.list_emissoes()] == ["B", "D", "A", "C"]
+    storage.save_emissao(nota("A" * 50, 1, valor="2"), b"<DPS/>", None, {})  # mesma chave, gravada por último
+    assert storage.find_emissao("A" * 50).valor == "2"
