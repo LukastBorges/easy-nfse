@@ -474,6 +474,16 @@ def salvar_evento(chave: str, xml: bytes):
     return ev
 
 
+def salvar_pedido(chave: str, ident: str, xml: bytes) -> Path:
+    """Guarda o pedido de evento enviado (PRE….xml), ao lado dos eventos da nota, para suporte. Não entra no índice."""
+    with _trava:
+        pasta = _pasta_eventos(chave)
+        pasta.mkdir(parents=True, exist_ok=True)
+        arquivo = pasta / f"{re.sub(r'[^0-9A-Za-z]', '', ident) or 'pedido'}.xml"
+        _write_private(arquivo, xml)
+    return arquivo
+
+
 def registrar_provisorio(chave: str, tipo: str, **campos):
     """Evento que o app sabe que existe (ex.: substituição aceita) antes de ler o XML real (R-SIT-5)."""
     from .eventos import EventoLido
