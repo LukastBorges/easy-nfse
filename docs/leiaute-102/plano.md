@@ -16,7 +16,7 @@ para o `AGENTS.md`).
 | D — CNPJ alfanumérico | feita | #33 |
 | B — IBS/CBS no template | feita | #35 |
 | E — DANFSe v2.1 | pendente | — |
-| F — monitor e fechamento da #26 | feita (retrato revisado em 14/12/2026) | #40, #41 |
+| F — monitor e fechamento da #26 | feita (retrato revisado em 14/12/2026) | #40, #42 |
 | G2 — primeira nota 1.02 em Produção | pendente | — |
 | C — release 4 (Simples Nacional) | aguardando XSD oficial (G3) | — |
 | G4 — remover a emissão 1.01 | depois de 01/01/2027 | — |
