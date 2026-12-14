@@ -12,7 +12,7 @@ para o `AGENTS.md`).
 | Fase | Situação | PR |
 |---|---|---|
 | A — emitir em 1.02 | em andamento (branch `feat/leiaute-102-fase-a`) | — |
-| G1 — roteiro do dono na restrita | pendente | — |
+| G1 — roteiro do dono na restrita | parcial (14/12/2026): exportação 1.02 com IBS/CBS aceita, chave com letras, importação pela chave e teste de conexão OK; falta a operação interna sem IBS/CBS (E0855, passos 3/3b) | — |
 | D — CNPJ alfanumérico | pendente | — |
 | B — IBS/CBS no template | pendente | — |
 | E — DANFSe v2.1 | pendente | — |

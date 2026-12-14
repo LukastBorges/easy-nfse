@@ -275,7 +275,10 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   retrato (`chore(monitor): ...`). Não atualize o retrato sem revisar: ele é o registro do que o código já cobre.
 - **NT 009** (leiaute 1.02): em Produção desde 08/12/2026 num endpoint próprio (`https://sefin.nfse.gov.br/v2`, só
   1.02), em paralelo com `/SefinNacional` (só 1.01, sem data de desligamento). A **Produção restrita aceita só 1.02**
-  desde 07/12/2026. O app **emite em 1.02** (Fase A de `docs/leiaute-102/plano.md`, #27); as fases seguintes (IBS/CBS
+  desde 07/12/2026. O app **emite em 1.02** (Fase A de `docs/leiaute-102/plano.md`, #27). **Conferido na Produção
+  restrita em 14/12/2026:** DPS 1.02 de exportação (ME/EPP, `cNaoNIF`) com `IBSCBS` CST 410 / cClassTrib 410004
+  aceita; a chave devolvida tem letras no código aleatório; importação pela chave e "Testar conexão" funcionam. As
+  fases seguintes (IBS/CBS
   no template, release 4 do Simples, DANFSe v2.1) estão no plano. O app não emite `vDedRed`/`gReeRepRes` →
   `vAjusteBC` nem códigos 99.02–99.04; só **lê** notas de outros emissores, aceitando os dois nomes
   (`vDedRed`/`vAjusteBC`, `vCalcDR`/`vCalcAjusteBCISSQN`).
