@@ -24,8 +24,11 @@ jobs:
       - uses: actions/checkout@v7
       - uses: astral-sh/setup-uv@v10.3.3 # sem tags vX desde a v8; use a versão exata
 
+      # Fonte fora do ar sai com código 2: as mudanças das outras fontes ainda abrem a issue, e o último
+      # passo marca a execução como falha.
       - name: Comparar com o retrato salvo
         id: monitor
+        continue-on-error: true
         run: uv run --no-dev python scripts/monitor_nfse.py --relatorio relatorio.md
 
       - name: Abrir ou atualizar a issue
@@ -47,3 +50,9 @@ jobs:
             gh issue edit "$issue" --body-file relatorio.md
             gh issue comment "$issue" --body "O relatório foi atualizado com novas mudanças na documentação ($(date -u +%F))."
           fi
+
+      - name: Falhar se alguma fonte não pôde ser lida
+        if: steps.monitor.outcome == 'failure'
+        run: |
+          echo "::error::Alguma fonte da documentação não pôde ser lida; veja os avisos do passo anterior."
+          exit 1

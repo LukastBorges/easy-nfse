@@ -24,7 +24,7 @@ para o `AGENTS.md`).
 | Fase | Situação | PR |
 |---|---|---|
 | 0 — fundação | feita (o script opcional T0.7 ficou para quando o dono quiser conferir o contrato) | #34 |
-| F1 — situação da nota | feita (branch `feat/eventos-f1-situacao`) | — |
+| F1 — situação da nota | feita | #38 |
 | F2 — cancelamento e análise fiscal | pendente | — |
 | F3 — substituição | pendente | — |
 | F4 — sincronização pelo ADN | pendente | — |
