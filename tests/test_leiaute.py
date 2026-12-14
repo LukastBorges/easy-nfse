@@ -370,7 +370,7 @@ def test_dps_em_outra_versao(monkeypatch, dados):  # L7(b)
         def consultar_dps(self, id_dps):
             return "C" * 50
 
-    monkeypatch.setattr(webapp, "SefinClient", Cliente)
+    monkeypatch.setattr(webapp, "criar_sefin", Cliente)
     assert webapp._dps_em_outra_versao(cfg, None, ident, "1.02") == "C" * 50
     assert consultas == ["1.01"]  # consultou na base da versão anterior
     assert webapp._dps_em_outra_versao(cfg, None, ident, "1.01") is None  # mesma versão: o E0014 cobre
