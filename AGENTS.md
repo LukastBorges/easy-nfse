@@ -277,7 +277,10 @@ Variáveis de ambiente: `EASY_NFSE_DATA` (pasta de dados), `EASY_NFSE_CERT_SENHA
   1.02), em paralelo com `/SefinNacional` (só 1.01, sem data de desligamento). A **Produção restrita aceita só 1.02**
   desde 07/12/2026. O app **emite em 1.02** (Fase A de `docs/leiaute-102/plano.md`, #27). **Conferido na Produção
   restrita em 14/12/2026:** DPS 1.02 de exportação (ME/EPP, `cNaoNIF`) com `IBSCBS` CST 410 / cClassTrib 410004
-  aceita; a chave devolvida tem letras no código aleatório; importação pela chave e "Testar conexão" funcionam. As
+  aceita; a chave devolvida tem letras no código aleatório; importação pela chave e "Testar conexão" funcionam. Uma
+  operação interna tributável do Simples (ME/EPP, sem tomador, competência 12/2026) **sem** `IBSCBS` também foi
+  aceita: a E0855 do Anexo I 1.02 não está sendo aplicada a esse caso, e o app só manda o grupo na exportação até a
+  obrigação de 01/01/2027 (R-IBS-1 do plano). As
   fases seguintes (IBS/CBS
   no template, release 4 do Simples, DANFSe v2.1) estão no plano. O app não emite `vDedRed`/`gReeRepRes` →
   `vAjusteBC` nem códigos 99.02–99.04; só **lê** notas de outros emissores, aceitando os dois nomes
