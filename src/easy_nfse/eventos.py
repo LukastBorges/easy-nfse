@@ -19,8 +19,20 @@ from .util import chave_valida, doc
 
 log = logging.getLogger(__name__)
 
-# D8: cancelamento, análise fiscal e substituição só para notas de Produção restrita até o roteiro do dono passar
-LIBERADO_EM_PRODUCAO = False
+# D8: cada operação só vale para notas de Produção restrita até o dono conferi-la lá (docs/eventos/plano.md, seção 10).
+# "101101" = cancelamento (conferido em 14/12/2026), "101103" = análise fiscal, "substituicao" = F3.
+LIBERADOS_EM_PRODUCAO = frozenset({"101101"})
+NOMES_OPERACAO = {"101101": "O cancelamento", "101103": "O pedido de análise fiscal", "substituicao": "A substituição"}
+
+
+def liberado_em_producao(operacao: str) -> bool:
+    return operacao in LIBERADOS_EM_PRODUCAO
+
+
+def bloqueio_producao(operacao: str) -> str:
+    nome = NOMES_OPERACAO[operacao]
+    fim = "a" if nome.startswith("A ") else "o"
+    return f"{nome} em Produção será liberad{fim} depois de testad{fim} em Produção restrita."
 
 
 @dataclass(frozen=True)

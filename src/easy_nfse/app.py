@@ -1074,7 +1074,6 @@ def _detalhes(request: Request, e: Emissao, **ctx: Any) -> HTMLResponse:
 # --------------------------------------------------------------------------------------
 
 ATUALIZAR_ANTES = timedelta(minutes=10)  # R-CAN-3: eventos consultados há mais tempo são atualizados antes do pedido
-BLOQUEIO_PRODUCAO = "O cancelamento em Produção será liberado depois de testado em Produção restrita."
 EVENTO_JA_EXISTE = {"E0840", "E0848", "E0802"}  # R-CAN-6: confira na Sefin, nunca pelo texto da mensagem
 
 
@@ -1088,8 +1087,8 @@ def _versao_evento(e: Emissao) -> str:
 
 def permissao_evento(e: Emissao, tipo: str, s: eventos.Situacao) -> tuple[bool, str]:
     """Se a nota admite o pedido pelos eventos conhecidos (R-CAN-2/4, R-ANA-1) e pela liberação em Produção (D8)."""
-    if e.ambiente == "1" and not eventos.LIBERADO_EM_PRODUCAO:
-        return False, BLOQUEIO_PRODUCAO
+    if e.ambiente == "1" and not eventos.liberado_em_producao(tipo):
+        return False, eventos.bloqueio_producao(tipo)
     return (eventos.pode_cancelar if tipo == "101101" else eventos.pode_pedir_analise)(s)
 
 
@@ -1233,10 +1232,12 @@ def nota_cancelar(request: Request, chave: str, tipo: str = Form("101101"), c_mo
                         textos.append(motivo)
                 except (CertificadoError, SefinError, httpx.HTTPError) as erro:
                     log.info("situação não atualizada depois da recusa: %s", erro)
+            analise = tipo == "101101" and bool(codigos & eventos.ANALISE_COMO_SAIDA)
+            if analise and e.ambiente == "1" and not eventos.liberado_em_producao("101103"):
+                textos.append(eventos.bloqueio_producao("101103") + " Até lá, peça na prefeitura.")
+                analise = False
             return _form_evento(request, e, tipo, erros=textos + [f"Sefin: {m}" for m in exc.mensagens],
-                                titulo_erro="A Sefin recusou o pedido",
-                                oferecer_analise=tipo == "101101" and bool(codigos & eventos.ANALISE_COMO_SAIDA),
-                                **digitado)
+                                titulo_erro="A Sefin recusou o pedido", oferecer_analise=analise, **digitado)
     if tipo == "101101":
         ok = "Nota cancelada."
     else:

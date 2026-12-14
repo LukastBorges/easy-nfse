@@ -290,19 +290,37 @@ def test_confirmacao_tacita_sugere_analise(dados, monkeypatch, sefin_falsa):  # 
 
 def test_producao_bloqueada_ate_a_liberacao(sefin_falsa, monkeypatch):  # D8
     rotas, pedidos = sefin_falsa
-    monkeypatch.setattr(eventos, "LIBERADO_EM_PRODUCAO", False)
+    monkeypatch.setattr(eventos, "LIBERADOS_EM_PRODUCAO", frozenset())
     storage.save_emissao(_emissao(ambiente="1"), b"<DPS/>", b"<NFSe/>", {})
     detalhes = TestClient(webapp.app).get(f"/emissoes/{CHAVE}/detalhes").text
-    assert webapp.BLOQUEIO_PRODUCAO in detalhes
+    assert "O cancelamento em Produção será liberado depois de testado em Produção restrita." in detalhes
     for tipo in eventos.PEDIDOS:
         html = _postar(tipo=tipo).text  # a rota recusa, não só o botão
-        assert webapp.BLOQUEIO_PRODUCAO in html
+        assert eventos.bloqueio_producao(tipo) in html
     assert not any(p["metodo"] == "POST" for p in pedidos)
+
+
+def test_liberacao_por_operacao():  # D8: cancelamento conferido na restrita em 14/12/2026
+    assert eventos.liberado_em_producao("101101")
+    assert not eventos.liberado_em_producao("101103")
+    assert not eventos.liberado_em_producao("substituicao")
+    assert eventos.bloqueio_producao("substituicao") == (
+        "A substituição em Produção será liberada depois de testada em Produção restrita.")
+
+
+def test_analise_travada_nao_e_oferecida_em_producao(sefin_falsa):  # D8, R-CAN-5
+    rotas, pedidos = sefin_falsa
+    chave = "3106200" + "1" + "2" + CNPJ + "0" * 26 + "7"
+    rotas["post"] = lambda req: _recusa("E0822")
+    storage.save_emissao(_emissao(ambiente="1", versao_leiaute="1.01", chave_acesso=chave), b"<DPS/>", b"<NFSe/>", {})
+    html = _postar(chave=chave).text
+    assert "O prazo de cancelamento definido pela prefeitura acabou" in html
+    assert "O pedido de análise fiscal em Produção será liberado" in html and "peça na prefeitura" in html
+    assert "cancelar?tipo=101103" not in html
 
 
 def test_producao_liberada_usa_a_versao_da_nota(sefin_falsa, monkeypatch):  # D3, R-PED-1
     rotas, pedidos = sefin_falsa
-    monkeypatch.setattr(eventos, "LIBERADO_EM_PRODUCAO", True)
     chave = "3106200" + "1" + "2" + CNPJ + "0" * 26 + "7"
     rotas["post"] = lambda req: httpx.Response(201, json={})
     storage.save_emissao(_emissao(ambiente="1", versao_leiaute="1.01", chave_acesso=chave), b"<DPS/>", b"<NFSe/>", {})
@@ -369,7 +387,6 @@ def test_formulario_mostra_o_bloqueio(sefin_falsa):  # R-CAN-2
 
 
 def test_formulario_de_producao_pede_confirmacao_de_perigo(sefin_falsa, monkeypatch):
-    monkeypatch.setattr(eventos, "LIBERADO_EM_PRODUCAO", True)
     storage.save_emissao(_emissao(ambiente="1", versao_leiaute="1.01"), b"<DPS/>", b"<NFSe/>", {})
     storage.marcar_atualizado(CHAVE)
     html = TestClient(webapp.app).get(f"/emissoes/{CHAVE}/cancelar").text
