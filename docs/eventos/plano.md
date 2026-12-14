@@ -27,7 +27,7 @@ para o `AGENTS.md`).
 | F1 — situação da nota | feita | #38 |
 | F2 — cancelamento e análise fiscal | feita; cancelamento conferido pelo dono na restrita (14/12/2026) | #43 |
 | F3 — substituição | feita (falta o roteiro do dono, seção 10, passos 4 a 6) | #48 |
-| F4 — sincronização pelo ADN | pendente | — |
+| F4 — sincronização pelo ADN | feita (sob demanda; a automática ficou para depois; falta o roteiro do dono, passos 7 e 8) | branch `feat/eventos-f4-adn` |
 | Roteiro do dono (seção 10) | passos 2 e 3 feitos (14/12/2026); análise fiscal, substituição e ADN pendentes | — |
 | Liberação em Produção (D8) | por operação (`LIBERADOS_EM_PRODUCAO`): cancelamento liberado; análise fiscal e substituição travadas | #47 |
 
