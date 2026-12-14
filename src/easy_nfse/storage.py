@@ -404,6 +404,12 @@ def find_emissao(chave: str) -> Emissao | None:
     return next((e for e in list_emissoes() if e.chave_acesso == chave), None)
 
 
+def guardar_nfse_xml(e: Emissao, xml: bytes) -> None:
+    """Guarda o XML da NFS-e baixado depois (ex.: nota antiga sem o nfse.xml na pasta)."""
+    if e.pasta:
+        _write_private(DATA_DIR / e.pasta / "nfse.xml", xml)
+
+
 def invalidar_danfse(e: Emissao) -> None:
     """Apaga o danfse.pdf guardado: a situação mudou (marca d'água) e ele será gerado de novo."""
     if e.pasta:

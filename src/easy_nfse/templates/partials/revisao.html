@@ -22,6 +22,9 @@
   </div>
 </div>
 
+{% if substituida %}<div class="mt-5">{{ alert('warn', 'Substituição da NFS-e nº ' ~ (substituida.numero_nfse or '—'), [
+  'A nota original (competência ' ~ substituida.competencia[8:10] ~ '/' ~ substituida.competencia[5:7] ~ '/' ~ substituida.competencia[:4] ~ ', ' ~ (substituida.valor|money) ~ ') fica cancelada por substituição quando esta for emitida.',
+  'Motivo: ' ~ MOTIVOS_SUBST.get(d.subst.c_motivo, d.subst.c_motivo) ~ ('. ' ~ d.subst.x_motivo if d.subst.x_motivo else '.')]) }}</div>{% endif %}
 {% if d.versao == '1.01' %}<div class="mt-5">{{ alert('warn', 'Leiaute 1.01 (modo de emergência)', ['Esta nota vai no leiaute antigo porque a variável EASY_NFSE_LEIAUTE_PRODUCAO está ligada. Use só para competências de 2026.']) }}</div>{% endif %}
 {% if alertas %}<div class="mt-5">{{ alert('error', 'Não é possível emitir ainda', alertas) }}</div>{% endif %}
 
@@ -32,7 +35,9 @@
 
 <form class="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-tinta/30 pt-6"
       hx-post="/templates/{{ t.id }}/emitir" hx-target="#painel" hx-disabled-elt="find button"
-      {% if cfg.ambiente == '1' %}hx-confirm="A NFS-e de {{ d.valor|money }} será emitida em PRODUÇÃO, com validade fiscal. Depois, só é possível cancelar ou substituir."
+      {% if substituida %}hx-confirm="A NFS-e nº {{ substituida.numero_nfse }} será substituída por esta e ficará cancelada{{ ', em PRODUÇÃO' if cfg.ambiente == '1' }}. Não é possível desfazer."
+      data-confirm-titulo="Substituir a NFS-e?" data-confirm-acao="Emitir substituta" {% if cfg.ambiente == '1' %}data-confirm-perigo{% endif %}
+      {% elif cfg.ambiente == '1' %}hx-confirm="A NFS-e de {{ d.valor|money }} será emitida em PRODUÇÃO, com validade fiscal. Depois, só é possível cancelar ou substituir."
       data-confirm-titulo="Emitir em produção?" data-confirm-acao="Emitir NFS-e"{% endif %}>
   <input type="hidden" name="competencia" value="{{ d.competencia.isoformat() }}">
   <input type="hidden" name="valor" value="{{ d.valor }}">
@@ -43,9 +48,15 @@
   <input type="hidden" name="versao" value="{{ d.versao }}">
   <input type="hidden" name="prestador_id" value="{{ t.prestador_id }}">
   <input type="hidden" name="tomador_id" value="{{ t.tomador_id or 'sem' }}">
-  <a href="{{ url_emissao(t) }}" class="btn-ghost">{{ icone('arrow-left') }}Voltar</a>
+  {% if substituida %}
+  <input type="hidden" name="substituir" value="{{ substituida.chave_acesso }}">
+  <input type="hidden" name="subst_c_motivo" value="{{ d.subst.c_motivo }}">
+  <input type="hidden" name="subst_x_motivo" value="{{ d.subst.x_motivo }}">
+  <input type="hidden" name="subst_confirma" value="{{ subst_confirma }}">
+  {% endif %}
+  <a href="{{ url_emissao(t, substituir|default('')) }}" class="btn-ghost">{{ icone('arrow-left') }}Voltar</a>
   <button class="btn-primary px-5 py-3 text-[15px]" {{ 'disabled' if not pode_emitir }}>
     <span class="htmx-indicator">{{ icone('loader-2', 'size-4 animate-spin') }}</span>
-    <span class="htmx-hide-on-request inline-flex">{{ icone('signature') }}</span>Assinar e emitir NFS-e
+    <span class="htmx-hide-on-request inline-flex">{{ icone('signature') }}</span>{{ 'Assinar e emitir substituta' if substituida else 'Assinar e emitir NFS-e' }}
   </button>
 </form>

@@ -4,6 +4,8 @@
 {% block content %}
 {% set p = t.prestador %}{% set to = t.tomador %}{% set s = t.servico %}{% set tr = t.tributacao %}
 {% set producao = cfg.ambiente == '1' %}
+{# modo substituição (F3): `subst` traz a nota original e os campos que a Sefin não deixa mudar (R-SUB-5) #}
+{% set travados = subst.travados if subst and subst.travados else [] %}
 {# rótulo dos painéis de vidro: ícone + texto pequeno, sem caixa alta #}
 {% set titulo_painel = 'flex items-center gap-2 text-[12.5px] font-semibold text-rotulo' %}
 <a href="/" class="pousa inline-flex items-center gap-1.5 text-sm text-rotulo hover:text-texto">{{ icone('arrow-left', 'size-4') }}Início</a>
@@ -27,30 +29,50 @@
     </span>
     {# aviso que abre a folha (erro, DPS já usada) não passa por baixo do carimbo #}
     <div id="painel" class="[&>div.rounded-2xl:first-child]:mr-24">
-      {% if erros %}
+      {% if subst and subst.bloqueio %}
+        <h2 class="pr-24 text-2xl font-semibold">Substituir NFS-e {{ subst.e.numero_nfse }}</h2>
+        <div class="mt-6">{{ alert('error', 'Não é possível substituir esta nota', [subst.bloqueio]) }}</div>
+        <a href="/historico" class="btn-ghost mt-5">{{ icone('arrow-left') }}Histórico</a>
+      {% elif erros %}
         <h2 class="pr-24 text-2xl font-semibold">Nova NFS-e</h2>
         <div class="mt-6">{{ alert('error', 'Complete o template antes de emitir', erros) }}</div>
         <a href="/templates/{{ t.id }}/editar" class="btn-primary mt-5">{{ icone('pencil') }}Corrigir template</a>
       {% else %}
       <div class="border-b-[1.5px] border-tinta/50 pr-24 pb-5">
-        <h2 class="text-2xl font-semibold">Nova NFS-e</h2>
+        <h2 class="text-2xl font-semibold">{{ 'Substituir NFS-e ' ~ subst.e.numero_nfse if subst else 'Nova NFS-e' }}</h2>
         <p class="mt-1.5 text-[13px] text-rotulo">DPS série {{ cfg.serie }}, número {{ n_dps }}. Emitida por {{ p.nome or (p.documento|doc) }}.</p>
       </div>
+      {% if subst %}
+      <div class="mt-5 flex items-start gap-3 rounded-2xl border border-mostarda/40 bg-mostarda/10 p-4 text-sm text-texto">
+        {{ icone('replace', 'mt-px size-5 shrink-0 text-acento') }}
+        <div class="min-w-0">
+          <p>Esta nota substitui a NFS-e nº {{ subst.e.numero_nfse or '—' }} de {{ subst.e.competencia[8:10] }}/{{ subst.e.competencia[5:7] }}/{{ subst.e.competencia[:4] }} ({{ subst.e.valor|money }}), que fica cancelada por substituição.
+            <button type="button" class="font-medium text-acento hover:underline" data-abrir-nota="{{ subst.e.chave_acesso }}">Ver a original</button></p>
+          <p class="mt-1 text-[13px] text-rotulo">{% if 'valor' in travados %}A competência, o valor{% if 'tomador' in travados %} e o tomador{% endif %} não podem mudar{% else %}A competência, os códigos do serviço e o local da prestação não podem mudar{% endif %} ({{ subst.codigo }}). Para corrigi-los, cancele esta nota e emita outra.</p>
+        </div>
+      </div>
+      {% endif %}
       <form id="form-emissao" class="mt-6 space-y-5" hx-post="/templates/{{ t.id }}/revisar" hx-target="#painel" hx-include="#partes" hx-disabled-elt="find button">
+        {% if subst %}
+        <input type="hidden" name="substituir" value="{{ subst.e.chave_acesso }}">
+        <input type="hidden" name="prestador_id" value="{{ t.prestador_id }}">
+        {% if 'tomador' in travados %}<input type="hidden" name="tomador_id" value="{{ t.tomador_id or 'sem' }}">{% endif %}
+        {% endif %}
         <div class="grid gap-5 sm:grid-cols-2">
           <div>
             <label class="label" for="competencia">Data de competência</label>
-            <input class="input" type="date" id="competencia" name="competencia" value="{{ digitado.competencia or hoje.isoformat() }}" max="{{ hoje.isoformat() }}" required>
-            <p class="hint">Data da prestação do serviço.</p>
+            <input class="input {{ 'opacity-70' if subst }}" type="date" id="competencia" name="competencia" value="{{ digitado.competencia or hoje.isoformat() }}" max="{{ hoje.isoformat() }}" required {{ 'readonly' if subst }}>
+            <p class="hint">{{ 'A mesma da nota original.' if subst else 'Data da prestação do serviço.' }}</p>
           </div>
           <div>
             <label class="label" for="valor">Valor do serviço</label>
             <div class="relative">
               <span class="pointer-events-none absolute inset-y-0 left-3.5 flex items-center text-sm text-rotulo">R$</span>
-              <input class="input pl-10 font-display text-xl tabular-nums" id="valor" name="valor" inputmode="decimal" value="{{ digitado.valor }}"
-                     data-money placeholder="{{ (t.ultimo_valor|money)[3:] if t.ultimo_valor else '0,00' }}" required autofocus>
+              <input class="input pl-10 font-display text-xl tabular-nums {{ 'opacity-70' if 'valor' in travados }}" id="valor" name="valor" inputmode="decimal" value="{{ digitado.valor }}"
+                     data-money placeholder="{{ (t.ultimo_valor|money)[3:] if t.ultimo_valor else '0,00' }}" required {{ 'readonly' if 'valor' in travados else 'autofocus' }}>
             </div>
-            {% if t.ultimo_valor %}<p class="hint">Último: {{ t.ultimo_valor|money }}</p>{% endif %}
+            {% if 'valor' in travados %}<p class="hint">O mesmo da nota original.</p>
+            {% elif t.ultimo_valor %}<p class="hint">Último: {{ t.ultimo_valor|money }}</p>{% endif %}
           </div>
         </div>
         {% if t.exige_com_ext %}
@@ -63,7 +85,7 @@
                    placeholder="{{ (t.ultimo_valor_moeda|money)[3:] if t.ultimo_valor_moeda else '0,00' }}">
           </div>
           <div class="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-2">
-            {% if iso %}<button type="button" class="btn-ghost px-3 py-2 text-[13px]" data-ptax="{{ t.com_ext.tp_moeda }}">{{ icone('refresh') }}Converter pela PTAX</button>{% endif %}
+            {% if iso and 'valor' not in travados %}<button type="button" class="btn-ghost px-3 py-2 text-[13px]" data-ptax="{{ t.com_ext.tp_moeda }}">{{ icone('refresh') }}Converter pela PTAX</button>{% endif %}
             <p class="min-w-0 flex-1 text-xs text-rotulo" data-ptax-info>{% if versao == '1.01' %}A NFS-e é emitida em reais; o valor em moeda estrangeira vai no grupo de comércio exterior.{% else %}A NFS-e é emitida em reais. O valor em moeda estrangeira não vai na nota: fica no seu histórico.{% endif %}</p>
           </div>
         </div>
@@ -77,6 +99,29 @@
             <textarea class="input min-h-32" name="descricao" maxlength="2000">{{ digitado.descricao or s.descricao }}</textarea>
           </div>
         </details>
+        {% if subst %}
+        <fieldset class="grid gap-4 rounded-[11px] border border-borda p-4">
+          <legend class="px-1 text-sm font-medium text-texto-2">Motivo da substituição</legend>
+          <div>
+            <label class="label" for="subst_c_motivo">Motivo</label>
+            <select class="input" id="subst_c_motivo" name="subst_c_motivo">
+              {% for k, v in subst.motivos.items() %}<option value="{{ k }}" {{ 'selected' if k == (digitado.subst_c_motivo or '99') }}>{{ v }}</option>{% endfor %}
+            </select>
+          </div>
+          <div>
+            <label class="label" for="subst_x_motivo">Descreva o motivo</label>
+            <textarea class="input min-h-20" id="subst_x_motivo" name="subst_x_motivo" maxlength="1000" data-motivo
+                      placeholder="Ex.: descrição do serviço corrigida">{{ digitado.subst_x_motivo }}</textarea>
+            <p class="hint" data-motivo-contagem>Obrigatório com o motivo "Outros". De 15 a 255 caracteres.</p>
+          </div>
+          {% if subst.simples_mudou %}
+          <label class="flex items-start gap-2.5 text-sm text-texto">
+            <input type="checkbox" name="subst_confirma" value="1" class="mt-1">
+            <span>A opção do Simples do prestador mudou desde esta nota. Confirmo que a opção atual vale para a competência {{ subst.e.competencia[5:7] }}/{{ subst.e.competencia[:4] }} (motivos 01 e 02).</span>
+          </label>
+          {% endif %}
+        </fieldset>
+        {% endif %}
         <div class="flex flex-wrap items-center justify-between gap-4 border-t border-dashed border-tinta/30 pt-6">
           <p class="max-w-[30ch] text-[13px] text-rotulo">Na próxima etapa você confere tudo antes de assinar e enviar à Sefin Nacional.</p>
           <button class="btn-primary px-5 py-3 text-[15px]">
@@ -95,20 +140,21 @@
        Os seletores ficam no pé do card de cada um e pertencem a este formulário pelo atributo form="partes". #}
     <form id="partes" hidden hx-get="/templates/{{ t.id }}" hx-trigger="change from:[form=partes]"
           hx-vals="js:...valoresDaEmissao()" hx-target="main" hx-select="main" hx-swap="outerHTML" hx-push-url="true"></form>
-    {% macro seletor(papel, tipo, atual, do_template, opcoes) %}
+    {% macro seletor(papel, tipo, atual, do_template, opcoes, travado='') %}
     <div class="mt-4 border-t border-dashed border-borda pt-4">
       <div class="flex items-center justify-between gap-2">
         <label class="label" for="{{ papel }}_id">{{ 'Emitir por' if papel == 'prestador' else 'Emitir para' }}</label>
-        <button type="button" class="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-acento hover:underline" data-abrir-cadastro="{{ tipo }}">{{ icone('plus', 'size-3.5') }}Novo</button>
+        {% if not travado %}<button type="button" class="mb-1.5 inline-flex items-center gap-1 text-xs font-medium text-acento hover:underline" data-abrir-cadastro="{{ tipo }}">{{ icone('plus', 'size-3.5') }}Novo</button>{% endif %}
       </div>
-      <select class="input" id="{{ papel }}_id" name="{{ papel }}_id" form="partes">
+      <select class="input" id="{{ papel }}_id" name="{{ papel }}_id" form="partes" {{ 'disabled' if travado }}>
         {% if papel == 'tomador' %}<option value="sem" {{ 'selected' if not atual }}>Sem tomador identificado{{ ' (do template)' if not do_template }}</option>
         {% elif not atual %}<option value="">Selecione…</option>{% endif %}
         {% for c in opcoes %}
         <option value="{{ c.id }}" data-tipo="{{ c.tipo_doc }}" {{ 'selected' if c.id == atual }}>{{ (rotulo_prestador if papel == 'prestador' else rotulo_tomador)(c) }}{{ ' (do template)' if c.id == do_template }}</option>
         {% endfor %}
       </select>
-      {% if atual != do_template %}<p class="hint text-acento">Só nesta nota: o template continua com o cadastro dele.</p>{% endif %}
+      {% if travado %}<p class="hint">{{ travado }}</p>
+      {% elif atual != do_template %}<p class="hint text-acento">Só nesta nota: o template continua com o cadastro dele.</p>{% endif %}
     </div>
     {% endmacro %}
 
@@ -133,7 +179,8 @@
       {% else %}
         <p class="mt-2.5 text-sm text-texto-2">Não identificado</p>
       {% endif %}
-      {{ seletor('tomador', 'tomadores', t.tomador_id, original.tomador_id, tomadores) }}
+      {{ seletor('tomador', 'tomadores', t.tomador_id, original.tomador_id, tomadores,
+               travado=('O tomador da nota original: o documento não pode mudar na substituição.' if 'tomador' in travados else '')) }}
     </section>
 
     <section class="card pousa p-5">
@@ -155,7 +202,8 @@
           {% else %}<dd class="flex items-start gap-1.5">{{ icone('clock-exclamation' if cert.vence_em_breve else 'certificate', 'mt-0.5 size-4 shrink-0 ' ~ ('text-acento' if cert.vence_em_breve else 'text-rotulo')) }}<span class="min-w-0 {{ 'text-acento' if cert.vence_em_breve }}">{{ cert.titular }}, {{ 'vence em ' ~ cert.dias ~ ' dias' if cert.vence_em_breve else 'válido até ' ~ cert.validade|data }}</span></dd>{% endif %}
         </div>
       </dl>
-      {{ seletor('prestador', 'prestadores', t.prestador_id, original.prestador_id, prestadores) }}
+      {{ seletor('prestador', 'prestadores', t.prestador_id, original.prestador_id, prestadores,
+               travado=('A substituição é do mesmo emitente da nota original.' if subst else '')) }}
     </section>
 
     <section class="card pousa p-5">
